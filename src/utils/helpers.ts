@@ -326,3 +326,34 @@ export function valorPorExtenso(valor: number): string {
 
   return `${extenso} ${reais}`;
 }
+
+/**
+ * Copia texto para a área de transferência. Usa a API moderna quando disponível
+ * (só funciona em HTTPS/localhost) e cai para o método antigo em páginas HTTP
+ * (ex.: acesso pelo IP do Tailscale). Retorna true se copiou.
+ */
+export async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* tenta o método alternativo abaixo */
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, texto.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}

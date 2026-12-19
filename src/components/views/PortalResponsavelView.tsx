@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { FichaSaudeEditavel } from '@/components/portal/FichaSaudeEditavel';
+import { ModalPagarPix } from '@/components/portal/ModalPagarPix';
 import { Student, Mensalidade, Turma, ChamadaFrequencia, BoletimAluno, DISCIPLINAS_FUNDAMENTAL_PADRAO } from '@/types';
-import { formatarMoeda, formatarDataBR, linkWhatsApp, mesesAno, dataLocalISO, rotuloParcela, ehMatricula } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, linkWhatsApp, mesesAno, dataLocalISO, rotuloParcela, ehMatricula, copiarTexto } from '@/utils/helpers';
 import {
   Heart,
   Calendar,
@@ -76,16 +77,22 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
   const [observacoesEventos, setObservacoesEventos] = useState<{ [eventoId: string]: string }>({});
   const [copiadoPixEvento, setCopiadoPixEvento] = useState<{ [eventoId: string]: boolean }>({});
 
-  const copiarPixEvento = (eventoId: string, texto: string) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(texto);
-      setCopiadoPixEvento((prev) => ({ ...prev, [eventoId]: true }));
-      notify('Chave PIX da escola copiada com sucesso!', 'success', 'PIX Copiado');
-      setTimeout(() => {
-        setCopiadoPixEvento((prev) => ({ ...prev, [eventoId]: false }));
-      }, 3000);
+  const copiarPixEvento = async (eventoId: string, texto: string) => {
+    const ok = await copiarTexto(texto);
+    if (!ok) {
+      notify(`Não foi possível copiar automaticamente. Chave PIX: ${texto}`, 'warning', 'Copie manualmente');
+      return;
     }
+    setCopiadoPixEvento((prev) => ({ ...prev, [eventoId]: true }));
+    notify('Chave PIX da escola copiada! Cole no app do seu banco.', 'success', 'PIX Copiado');
+    setTimeout(() => {
+      setCopiadoPixEvento((prev) => ({ ...prev, [eventoId]: false }));
+    }, 3000);
   };
+
+  // Painel "Pagar PIX" de uma mensalidade
+  const [mensalidadeParaPagar, setMensalidadeParaPagar] = useState<Mensalidade | null>(null);
+  const fecharPagarPix = useCallback(() => setMensalidadeParaPagar(null), []);
 
   // Modal Lightbox de Fotos das Atividades
   const [lightboxFotoIndex, setLightboxFotoIndex] = useState<number | null>(null);
@@ -258,13 +265,15 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
     (b) => b.alunoId === currentStudent?.id && b.anoLetivo === (config.anoLetivoAtivo || '2026')
   );
 
-  const handleCopiarPix = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(config.chavePix);
-      setCopiadoPix(true);
-      notify('Chave PIX da escola copiada com sucesso!', 'success', 'PIX Copiado');
-      setTimeout(() => setCopiadoPix(false), 3000);
+  const handleCopiarPix = async () => {
+    const ok = await copiarTexto(config.chavePix);
+    if (!ok) {
+      notify(`Não foi possível copiar automaticamente. Chave PIX: ${config.chavePix}`, 'warning', 'Copie manualmente');
+      return;
     }
+    setCopiadoPix(true);
+    notify('Chave PIX da escola copiada! Cole no app do seu banco.', 'success', 'PIX Copiado');
+    setTimeout(() => setCopiadoPix(false), 3000);
   };
 
   const linkZapSecretaria = linkWhatsApp(
@@ -827,7 +836,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                           <label className="block text-xs font-bold text-slate-600 mb-1">
                             Observações ou Restrições (Opcional - Ex: alergias, autorização para avós levarem):
                           </label>
-                          <div className="flex gap-2">
+                          <div className="flex flex-col sm:flex-row gap-2">
                             <input
                               type="text"
                               value={obsDigitada}
@@ -838,7 +847,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                                 }))
                               }
                               placeholder="Digite uma observação para a equipe pedagógica..."
-                              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-violet-500"
+                              className="w-full min-w-0 sm:flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm sm:text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-violet-500"
                             />
                             <button
                               type="button"
@@ -852,7 +861,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                                 );
                                 notify('Observação do evento salva!', 'success', 'Recado Salvo');
                               }}
-                              className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer shrink-0"
+                              className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 sm:bg-slate-100 sm:hover:bg-slate-200 text-white sm:text-slate-700 rounded-xl text-sm sm:text-xs font-bold transition cursor-pointer shrink-0"
                             >
                               Salvar Recado
                             </button>
@@ -1599,8 +1608,8 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                         </button>
                       ) : (
                         <button
-                          onClick={handleCopiarPix}
-                          className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-xs transition"
+                          onClick={() => setMensalidadeParaPagar(m)}
+                          className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 min-h-[40px] rounded-xl text-xs shadow-xs transition"
                           title="Pagar via PIX"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -1914,6 +1923,9 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
             ))}
           </div>
         </div>
+      )}
+      {mensalidadeParaPagar && currentStudent && (
+        <ModalPagarPix mensalidade={mensalidadeParaPagar} aluno={currentStudent} config={config} onClose={fecharPagarPix} />
       )}
     </div>
   );
