@@ -515,7 +515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Ano Letivo {config.anoLetivoAtivo} • Campos dos Goytacazes/RJ
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight">
-              Bem-vindo(a) ao painel da {config.nome}! 🌈
+              Bem-vindo(a) ao painel da {config.nome}!
             </h1>
             <p className="text-amber-100 text-xs sm:text-sm max-w-xl leading-relaxed">
               Gestão integrada de {students.length} matrículas, carnês de mensalidades, despesas operacionais e documentos oficiais.
