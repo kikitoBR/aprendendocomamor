@@ -158,6 +158,24 @@ async function runMigration() {
   `);
 
   await connection.query(`
+    CREATE TABLE IF NOT EXISTS boletins (
+      id VARCHAR(128) PRIMARY KEY,
+      alunoId VARCHAR(64) NOT NULL,
+      alunoNome VARCHAR(255),
+      turmaId VARCHAR(64),
+      turmaNome VARCHAR(100),
+      anoLetivo VARCHAR(10) NOT NULL,
+      notas LONGTEXT NOT NULL,
+      mediaMinimaAprovacao DECIMAL(4,2) DEFAULT 6.00,
+      observacoesGerais LONGTEXT,
+      atualizadoPor VARCHAR(100),
+      updatedAt VARCHAR(50),
+      UNIQUE KEY uq_aluno_ano (alunoId, anoLetivo),
+      INDEX idx_turma (turmaId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
+
+  await connection.query(`
     CREATE TABLE IF NOT EXISTS avisos (
       id VARCHAR(64) PRIMARY KEY,
       titulo VARCHAR(255) NOT NULL,

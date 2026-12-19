@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { listarBoletins } from '@/lib/boletins';
 
 export const dynamic = 'force-dynamic';
 
@@ -175,6 +176,14 @@ export async function GET() {
       };
     });
 
+    // 8. Boletins (notas). Falha aqui não derruba o restante da sincronização.
+    let boletins: Awaited<ReturnType<typeof listarBoletins>> | null = null;
+    try {
+      boletins = await listarBoletins();
+    } catch (err) {
+      console.error('Erro ao carregar boletins no /api/sync:', err);
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -185,6 +194,7 @@ export async function GET() {
         despesas,
         frequencias,
         avisos,
+        boletins,
       },
     });
   } catch (error: any) {

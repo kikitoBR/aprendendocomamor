@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { garantirTabelaBoletins } from '@/lib/boletins';
 import { Student } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -83,6 +84,8 @@ export async function DELETE(req: Request) {
     }
 
     await query('DELETE FROM mensalidades WHERE alunoId = ?', [id]);
+    await garantirTabelaBoletins();
+    await query('DELETE FROM boletins WHERE alunoId = ?', [id]);
     await query('DELETE FROM alunos WHERE id = ?', [id]);
 
     return NextResponse.json({ success: true, id });

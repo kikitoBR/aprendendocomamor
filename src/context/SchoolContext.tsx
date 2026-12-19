@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Student,
   Turma,
@@ -172,6 +172,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [despesas, setDespesas] = useState<Despesa[]>(initialDespesas);
   const [frequencias, setFrequencias] = useState<ChamadaFrequencia[]>(initialFrequencias);
   const [boletins, setBoletins] = useState<BoletimAluno[]>(initialBoletins);
+  // alunoIds com boletim alterado ainda não enviado ao MySQL
+  const boletinsPendentesRef = useRef<Set<string>>(new Set());
   const [avisos, setAvisos] = useState<Aviso[]>(initialAvisos);
   const [eventos, setEventos] = useState<EventoEscolar[]>(initialEventos);
   const [currentRole, setCurrentRole] = useState<PerfilUsuario>('diretoria');
@@ -244,7 +246,37 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             despesas: dbDesp,
             frequencias: dbFreq,
             avisos: dbAvisos,
+            boletins: dbBoletins,
           } = json.data;
+
+          // Boletins: o banco é a fonte oficial. Notas lançadas antes desta versão existem
+          // só no navegador de quem lançou; essas são enviadas ao banco uma única vez aqui.
+          if (Array.isArray(dbBoletins)) {
+            const doBanco = dbBoletins as BoletimAluno[];
+            const chave = (b: BoletimAluno) => `${b.alunoId}|${b.anoLetivo}`;
+            const chavesBanco = new Set(doBanco.map(chave));
+            const idsAlunosReais = new Set(((dbStudents || []) as Student[]).map((s) => s.id));
+            let locais: BoletimAluno[] = [];
+            try {
+              const raw = localStorage.getItem(STORAGE_KEYS.BOLETINS);
+              locais = raw ? JSON.parse(raw) : [];
+            } catch {
+              locais = [];
+            }
+            const soLocais = (Array.isArray(locais) ? locais : []).filter(
+              (b) => b && idsAlunosReais.has(b.alunoId) && !chavesBanco.has(chave(b))
+            );
+            if (soLocais.length > 0) {
+              salvarNoBanco('/api/boletins', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(soLocais),
+              }, 'Erro ao enviar boletins locais ao MySQL');
+            }
+            if (doBanco.length > 0 || soLocais.length > 0) {
+              setBoletins([...doBanco, ...soLocais]);
+            }
+          }
 
           if (dbCfg && Object.keys(dbCfg).length > 0) setConfig(dbCfg);
           if (dbTurmas && dbTurmas.length > 0) setTurmas(dbTurmas);
@@ -263,7 +295,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } finally {
       setIsHydrated(true);
     }
-  }, []);
+  }, [salvarNoBanco]);
 
   // Hidratação Inicial (Lê do MySQL e atualiza cache local)
   useEffect(() => {
@@ -467,6 +499,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const aluno = getStudentById(id);
     setStudents((prev) => prev.filter((s) => s.id !== id));
     setMensalidades((prev) => prev.filter((m) => m.alunoId !== id));
+    setBoletins((prev) => prev.filter((b) => b.alunoId !== id));
 
     salvarNoBanco(`/api/students?id=${id}`, {
       method: 'DELETE',
@@ -737,6 +770,24 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     frequencias.filter((f) => f.turmaId === turmaId);
 
   // Boletins & Notas Escolares (1º Ano em diante)
+  // Envia ao MySQL os boletins alterados, agrupando lançamentos feitos em sequência
+  // (ex.: "Salvar todas") em uma única requisição após 800 ms sem novas alterações.
+  useEffect(() => {
+    if (!isHydrated || boletinsPendentesRef.current.size === 0) return;
+    const timer = setTimeout(() => {
+      const pendentes = boletinsPendentesRef.current;
+      const paraEnviar = boletins.filter((b) => pendentes.has(b.alunoId));
+      boletinsPendentesRef.current = new Set();
+      if (paraEnviar.length === 0) return;
+      salvarNoBanco('/api/boletins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(paraEnviar),
+      }, 'Erro ao salvar boletins no MySQL');
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [boletins, isHydrated, salvarNoBanco]);
+
   const salvarNotaAluno = (
     alunoId: string,
     disciplina: string,
@@ -748,6 +799,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const student = students.find((s) => s.id === alunoId);
     if (!student) return;
 
+    boletinsPendentesRef.current.add(alunoId);
     setBoletins((prev) => {
       const existing = prev.find((b) => b.alunoId === alunoId && b.anoLetivo === config.anoLetivoAtivo);
       const newNotas: NotaItem[] = existing ? [...existing.notas] : [];
@@ -816,6 +868,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const salvarBoletimCompleto = (boletim: BoletimAluno) => {
+    boletinsPendentesRef.current.add(boletim.alunoId);
     setBoletins((prev) => {
       const idx = prev.findIndex((b) => b.id === boletim.id || (b.alunoId === boletim.alunoId && b.anoLetivo === boletim.anoLetivo));
       if (idx >= 0) {
