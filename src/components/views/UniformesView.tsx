@@ -299,7 +299,7 @@ export const UniformesView: React.FC = () => {
       key={id}
       type="button"
       onClick={() => setAba(id)}
-      className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-2xl text-xs font-black transition shrink-0 ${
+      className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 min-h-[56px] md:min-h-0 py-2 md:py-2.5 px-1 md:px-3 rounded-2xl text-[11px] md:text-xs font-black transition ${
         aba === id ? 'bg-teal-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'
       }`}
     >
@@ -363,11 +363,11 @@ export const UniformesView: React.FC = () => {
       )}
 
       {/* Abas */}
-      <div className="bg-white p-2 rounded-3xl border border-slate-100 shadow-sm flex gap-1 overflow-x-auto">
+      <div className="bg-white p-2 rounded-3xl border border-slate-100 shadow-sm grid grid-cols-3 md:flex gap-1">
         {abaBtn('estoque', 'Estoque', Package)}
         {abaBtn('venda', 'Nova venda', ShoppingBag)}
         {abaBtn('vendas', `Vendas (${vendas.length})`, CheckCircle2)}
-        {abaBtn('entradas', 'Entrada de estoque', Truck)}
+        {abaBtn('entradas', 'Entradas', Truck)}
         {abaBtn('precos', 'Preços', Tag)}
       </div>
 
@@ -378,8 +378,35 @@ export const UniformesView: React.FC = () => {
             <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Estoque atual</h3>
             <p className="text-[11px] text-slate-500">Em vermelho: {precos.estoqueMinimo} peças ou menos</p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-center min-w-[480px]">
+          {/* Celular: um bloco por peça, tamanhos em grade */}
+          <ul className="md:hidden space-y-2.5">
+            {PECAS.map((p) => {
+              const total = TAMANHOS.reduce((a, t) => a + (estoque.get(chaveEstoque(p.id, t)) || 0), 0);
+              return (
+                <li key={p.id} className="rounded-2xl border border-slate-200 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <p className="font-black text-sm text-slate-900">{p.nome}</p>
+                    <p className="text-xs text-slate-500">Total: <strong className="text-slate-900">{total}</strong></p>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5 text-center">
+                    {TAMANHOS.map((t) => {
+                      const q = estoque.get(chaveEstoque(p.id, t)) || 0;
+                      const baixo = q <= precos.estoqueMinimo;
+                      return (
+                        <div key={t} className={`rounded-xl py-1.5 ${q < 0 ? 'bg-rose-600 text-white' : baixo ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                          <p className="text-[10px] font-bold opacity-80">T{t}</p>
+                          <p className="text-base font-black">{q}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden md:block">
+            <table className="w-full text-xs text-center">
               <thead>
                 <tr className="text-[10px] uppercase text-slate-500">
                   <th className="text-left py-2 pr-2">Peça</th>
@@ -610,8 +637,37 @@ export const UniformesView: React.FC = () => {
         <div className="space-y-6">
           <form onSubmit={registrarEntrada} className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-4 text-xs">
             <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Entrada de peças (compra / reposição)</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-center min-w-[480px]">
+            {/* Celular: um bloco por peça com os 5 tamanhos em grade */}
+            <div className="md:hidden space-y-3">
+              {PECAS.map((p) => (
+                <div key={p.id} className="rounded-2xl border border-slate-200 p-3 space-y-2">
+                  <p className="font-black text-sm text-slate-900">{p.nome}</p>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {TAMANHOS.map((t) => {
+                      const k = chaveEstoque(p.id, t);
+                      return (
+                        <label key={t} className="block text-center">
+                          <span className="block text-[10px] font-bold text-slate-500 mb-0.5">T{t}</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            value={eQtd[k] || ''}
+                            placeholder="0"
+                            onChange={(e) => setEQtd((prev) => ({ ...prev, [k]: e.target.value }))}
+                            aria-label={`${p.nome} tamanho ${t}`}
+                            className="w-full rounded-lg border border-slate-200 px-1 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-teal-300"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block">
+              <table className="w-full text-center">
                 <thead>
                   <tr className="text-[10px] uppercase text-slate-500">
                     <th className="text-left py-2 pr-2">Peça</th>

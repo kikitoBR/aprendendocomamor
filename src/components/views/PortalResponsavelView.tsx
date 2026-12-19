@@ -317,7 +317,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
           </div>
 
           {/* Seletor de Família (modo de teste até existir login de responsável) */}
-          <div className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl shrink-0 flex flex-col gap-1.5 min-w-[260px] max-w-full">
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl shrink-0 flex flex-col gap-1.5 w-full md:w-auto md:min-w-[260px] max-w-full">
             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200">
               Família (teste — será definida pelo login):
             </span>
@@ -505,10 +505,10 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
       )}
 
       {/* Navegação por Abas do Portal (Mural de Comunicados em 1º Lugar com Destaque Máximo) */}
-      <div className="bg-white rounded-3xl p-1.5 border border-slate-100 shadow-sm flex items-center gap-1 overflow-x-auto">
+      <div className="bg-white rounded-3xl p-1.5 border border-slate-100 shadow-sm grid grid-cols-3 md:flex md:items-center gap-1 md:overflow-x-auto">
         <button
           onClick={() => setActiveSubTab('avisos')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl text-xs font-black transition shrink-0 relative ${
+          className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 min-h-[64px] md:min-h-0 py-2 md:py-3.5 px-1 md:px-4 rounded-2xl text-[11px] md:text-xs font-black transition shrink-0 relative ${
             activeSubTab === 'avisos'
               ? 'bg-gradient-to-r from-orange-600 via-amber-500 to-orange-600 text-white shadow-lg shadow-orange-500/25 ring-2 ring-orange-300'
               : 'text-orange-700 bg-orange-50/80 hover:bg-orange-100/80 border border-orange-200/60'
@@ -520,7 +520,8 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
               <span className="absolute -top-1 -right-1 w-2 h-2 bg-rose-500 rounded-full animate-ping" />
             )}
           </div>
-          <span>Mural de Comunicados</span>
+          <span className="md:hidden leading-tight text-center">Avisos</span>
+          <span className="hidden md:inline">Mural de Comunicados</span>
           {avisosParaPais.length > 0 && (
             <span
               className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
@@ -529,21 +530,22 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                   : 'bg-orange-500 text-white'
               }`}
             >
-              {avisosParaPais.length} {avisosParaPais.length === 1 ? 'aviso' : 'avisos'}
+              {avisosParaPais.length}<span className="hidden md:inline"> {avisosParaPais.length === 1 ? 'aviso' : 'avisos'}</span>
             </span>
           )}
         </button>
 
         <button
           onClick={() => setActiveSubTab('eventos')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-xs font-black transition shrink-0 relative cursor-pointer ${
+          className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 min-h-[64px] md:min-h-0 py-2 md:py-3 px-1 md:px-4 rounded-2xl text-[11px] md:text-xs font-black transition shrink-0 relative cursor-pointer ${
             activeSubTab === 'eventos'
               ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md shadow-violet-600/20'
               : 'text-violet-800 bg-violet-50/80 hover:bg-violet-100/90 border border-violet-200/60'
           }`}
         >
           <Sparkles className="w-4 h-4 text-violet-400" />
-          <span>Eventos & Enquetes</span>
+          <span className="md:hidden leading-tight text-center">Eventos</span>
+          <span className="hidden md:inline">Eventos & Enquetes</span>
           {eventosAbertosDoAluno.length > 0 && (
             <span
               className={`text-[9.5px] font-black px-1.5 py-0.5 rounded-md ${
@@ -552,33 +554,35 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                   : 'bg-amber-400 text-amber-950 animate-pulse'
               }`}
             >
-              {eventosAbertosDoAluno.length} {eventosAbertosDoAluno.length === 1 ? 'aberto' : 'abertos'}
+              {eventosAbertosDoAluno.length}<span className="hidden md:inline"> {eventosAbertosDoAluno.length === 1 ? 'aberto' : 'abertos'}</span>
             </span>
           )}
         </button>
 
         <button
           onClick={() => setActiveSubTab('financeiro')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-xs font-black transition shrink-0 ${
+          className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 min-h-[64px] md:min-h-0 py-2 md:py-3 px-1 md:px-4 rounded-2xl text-[11px] md:text-xs font-black transition shrink-0 ${
             activeSubTab === 'financeiro'
               ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           <CreditCard className="w-4 h-4" />
-          <span>Mensalidades & PIX (2ª Via)</span>
+          <span className="md:hidden leading-tight text-center">Mensalidades</span>
+          <span className="hidden md:inline">Mensalidades & PIX (2ª Via)</span>
         </button>
 
         <button
           onClick={() => setActiveSubTab('frequencia')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-xs font-black transition shrink-0 relative ${
+          className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 min-h-[64px] md:min-h-0 py-2 md:py-3 px-1 md:px-4 rounded-2xl text-[11px] md:text-xs font-black transition shrink-0 relative ${
             activeSubTab === 'frequencia'
               ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           <Calendar className="w-4 h-4" />
-          <span>Frequência & Diário</span>
+          <span className="md:hidden leading-tight text-center">Frequência</span>
+          <span className="hidden md:inline">Frequência & Diário</span>
           {chamadaHoje && (
             <span className="w-2 h-2 bg-orange-400 rounded-full animate-ping" />
           )}
@@ -588,27 +592,29 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
         {isAlunoFundamental && (
           <button
             onClick={() => setActiveSubTab('boletim')}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-xs font-black transition shrink-0 relative ${
+            className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 min-h-[64px] md:min-h-0 py-2 md:py-3 px-1 md:px-4 rounded-2xl text-[11px] md:text-xs font-black transition shrink-0 relative ${
               activeSubTab === 'boletim'
                 ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Award className="w-4 h-4 text-amber-300" />
-            <span>Boletim & Notas</span>
+            <span className="md:hidden leading-tight text-center">Boletim</span>
+          <span className="hidden md:inline">Boletim & Notas</span>
           </button>
         )}
 
         <button
           onClick={() => setActiveSubTab('geral')}
-          className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-xs font-black transition shrink-0 ${
+          className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 min-h-[64px] md:min-h-0 py-2 md:py-3 px-1 md:px-4 rounded-2xl text-[11px] md:text-xs font-black transition shrink-0 ${
             activeSubTab === 'geral'
               ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           <User className="w-4 h-4" />
-          <span>Ficha & Saúde</span>
+          <span className="md:hidden leading-tight text-center">Ficha</span>
+          <span className="hidden md:inline">Ficha & Saúde</span>
         </button>
       </div>
 
@@ -1003,7 +1009,44 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                   </span>
                 </div>
 
-                <div className="overflow-x-auto w-full">
+                {/* Celular: um cartão por disciplina (sem rolagem lateral) */}
+                <ul className="md:hidden space-y-2">
+                  {DISCIPLINAS_FUNDAMENTAL_PADRAO.map((discNome) => {
+                    const notaItem = boletimDoAluno?.notas?.find((n) => n.disciplina.toLowerCase() === discNome.toLowerCase());
+                    const bims = [notaItem?.b1, notaItem?.b2, notaItem?.b3, notaItem?.b4].map((n) => (typeof n === 'number' ? n : null));
+                    const validas = bims.filter((n): n is number => n !== null);
+                    const media = validas.length ? Number((validas.reduce((x, y) => x + y, 0) / validas.length).toFixed(1)) : null;
+                    return (
+                      <li key={discNome} className="rounded-2xl border border-slate-200 p-3 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-black text-sm text-slate-900">{discNome}</p>
+                          {media === null ? (
+                            <span className="text-[11px] font-bold text-slate-400 shrink-0">Cursando</span>
+                          ) : media >= 6 ? (
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shrink-0">Satisfatório ✓</span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 shrink-0">Atenção</span>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-5 gap-1 text-center">
+                          {bims.map((n, i) => (
+                            <div key={i} className="rounded-lg bg-slate-50 py-1.5">
+                              <p className="text-[10px] font-bold text-slate-500">{i + 1}º bim</p>
+                              <p className={`text-sm font-black ${n === null ? 'text-slate-300' : n < 6 ? 'text-rose-600' : 'text-slate-900'}`}>{n === null ? '-' : n.toFixed(1)}</p>
+                            </div>
+                          ))}
+                          <div className="rounded-lg bg-orange-50 py-1.5">
+                            <p className="text-[10px] font-bold text-orange-800">Média</p>
+                            <p className={`text-sm font-black ${media === null ? 'text-slate-300' : media < 6 ? 'text-rose-600' : 'text-slate-900'}`}>{media === null ? '-' : media.toFixed(1)}</p>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-500">Faltas: <strong className="text-slate-800">{notaItem?.faltas || 0}</strong></p>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className="hidden md:block overflow-x-auto w-full">
                   <table className="w-full text-xs text-left border-collapse min-w-[620px]">
                     <thead>
                       <tr className="bg-slate-100 text-slate-700 uppercase text-[10.5px] font-black tracking-wider text-center">
@@ -1179,7 +1222,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
               </div>
 
               {/* Seletor de Mês */}
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <div className="grid grid-cols-4 sm:grid-cols-6 md:flex md:items-center gap-1 md:overflow-x-auto no-scrollbar">
                 {listaMeses.map((m) => (
                   <button
                     key={m.index}
@@ -1187,13 +1230,14 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                       setMesFrequenciaIndex(m.index);
                       setDiaSelecionado(null);
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
+                    className={`px-2 md:px-3 py-2 md:py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
                       mesFrequenciaIndex === m.index
                         ? 'bg-purple-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100'
+                        : 'text-slate-600 bg-slate-50 md:bg-transparent hover:bg-slate-100'
                     }`}
                   >
-                    {m.nome}
+                    <span className="md:hidden">{m.nome.slice(0, 3)}</span>
+                    <span className="hidden md:inline">{m.nome}</span>
                   </button>
                 ))}
               </div>
@@ -1853,7 +1897,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
           </div>
 
           {/* Rodapé do Lightbox com Miniaturas */}
-          <div className="flex items-center justify-center gap-2 overflow-x-auto py-2 max-w-3xl mx-auto">
+          <div className="flex flex-wrap items-center justify-center gap-2 py-2 max-w-3xl mx-auto">
             {lightboxFotos.map((f, i) => (
               <button
                 key={i}

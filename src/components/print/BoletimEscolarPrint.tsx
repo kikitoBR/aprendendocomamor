@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FolhaPrevia } from '@/components/print/FolhaPrevia';
 import { Student, EscolaConfig, BoletimAluno, DISCIPLINAS_FUNDAMENTAL_PADRAO } from '@/types';
 import { formatarDataBR } from '@/utils/helpers';
 import { Printer, X, Award } from 'lucide-react';
@@ -80,7 +81,7 @@ export const BoletimEscolarPrint: React.FC<BoletimEscolarPrintProps> = ({
   const totalFaltasAno = disciplinas.reduce((acc, d) => acc + d.faltas, 0);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start p-2 sm:p-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start px-2 pb-6 pt-20 sm:px-4 lg:pt-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
       {/* Estilos Globais de Impressão para Garantir 1 Página A4 Rigorosa */}
       <style jsx global>{`
         @media print {
@@ -136,6 +137,7 @@ export const BoletimEscolarPrint: React.FC<BoletimEscolarPrintProps> = ({
       </div>
 
       {/* DOCUMENTO OFICIAL A4 TIMBRADO */}
+      <FolhaPrevia larguraMm={210}>
       <div className="boletim-a4-page bg-white w-full max-w-[210mm] min-h-[280mm] p-6 sm:p-8 rounded-3xl shadow-2xl print:shadow-none print:rounded-none print:p-0 print:max-w-none text-slate-900 border border-slate-200 print:border-none flex flex-col justify-between">
         
         {/* TOPO: Cabeçalho Oficial Timbrado */}
@@ -397,6 +399,7 @@ export const BoletimEscolarPrint: React.FC<BoletimEscolarPrintProps> = ({
         </div>
 
       </div>
+      </FolhaPrevia>
     </div>
   );
 };

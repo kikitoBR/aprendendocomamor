@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FolhaPrevia } from '@/components/print/FolhaPrevia';
 import { Mensalidade, Student, EscolaConfig } from '@/types';
 import { formatarMoeda, formatarDataBR, valorPorExtenso, linkWhatsApp, gerarMensagemRecibo, dataLocalISO } from '@/utils/helpers';
 import { Logo } from '@/components/Logo';
@@ -98,7 +99,7 @@ export const ReciboOficialPrint: React.FC<ReciboOficialPrintProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start p-4 sm:p-6 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start px-2 pb-6 pt-20 sm:px-4 lg:pt-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
       {/* Barra de Ações */}
       <div className="fixed top-4 right-4 z-50 flex items-center gap-2 print:hidden bg-white/95 p-2 rounded-2xl shadow-2xl border border-slate-200 backdrop-blur">
         {telefoneParaZap && (
@@ -133,6 +134,7 @@ export const ReciboOficialPrint: React.FC<ReciboOficialPrintProps> = ({
       </div>
 
       {/* Documento A4 com as 2 Vias Encaixadas com Perfeição */}
+      <FolhaPrevia larguraMm={210}>
       <div className="w-full max-w-[210mm] bg-white text-black p-5 sm:p-7 rounded-3xl shadow-2xl print:shadow-none print:p-0 print:rounded-none font-sans my-4 sm:my-8 border border-slate-100">
         {renderViaRecibo('1ª Via - Responsável')}
         <div className="border-b-2 border-dashed border-slate-300 my-3 sm:my-4 text-center text-[9px] text-slate-400 font-mono select-none">
@@ -140,6 +142,7 @@ export const ReciboOficialPrint: React.FC<ReciboOficialPrintProps> = ({
         </div>
         {renderViaRecibo('2ª Via - Escola / Arquivo')}
       </div>
+      </FolhaPrevia>
     </div>
   );
 };

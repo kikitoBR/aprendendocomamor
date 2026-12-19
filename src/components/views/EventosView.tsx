@@ -623,8 +623,97 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
             </div>
           </div>
 
-          {/* PLANILHA INTERATIVA DE PARTICIPAÇÃO (ESPELHO DE CIRCO + PASCOA.html) */}
-          <div className="overflow-x-auto">
+          {/* LISTA EM CARTÕES (CELULAR) — sem rolagem lateral */}
+          <ul className="md:hidden divide-y divide-slate-100">
+            {participantesFiltrados.length === 0 ? (
+              <li className="py-10 text-center text-slate-500 font-bold text-xs">Nenhum aluno encontrado com os filtros selecionados.</li>
+            ) : (
+              participantesFiltrados.map((p) => {
+                const tel = getTelefoneAluno(p.alunoId, p.alunoNome);
+                const ehEquipe = ['diretoria', 'secretaria', 'professor'].includes(currentRole);
+                const opcoes: { valor: 'sim' | 'nao' | 'pendente'; rotulo: string; ativo: string }[] = [
+                  { valor: 'sim', rotulo: 'Sim', ativo: 'bg-emerald-600 text-white' },
+                  { valor: 'nao', rotulo: 'Não', ativo: 'bg-rose-600 text-white' },
+                  { valor: 'pendente', rotulo: '?', ativo: 'bg-slate-700 text-white' },
+                ];
+                return (
+                  <li key={p.alunoId} className={`px-4 py-3 space-y-2.5 ${p.resposta === 'sim' ? 'bg-emerald-50/30' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-black text-sm text-slate-900 truncate">{p.alunoNome}</p>
+                        <p className="text-[11px] font-bold text-slate-500">{p.turmaNome}</p>
+                      </div>
+                      {tel && (
+                        <a
+                          href={linkWhatsApp(tel, `Olá! Estamos confirmando a participação do(a) ${p.alunoNome} no evento escolar "${currentEvento.titulo}". Aguardamos o seu retorno na enquete!`)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center"
+                          aria-label={`WhatsApp do responsável de ${p.alunoNome}`}
+                        >
+                          <MessageCircle className="w-5 h-5" />
+                        </a>
+                      )}
+                    </div>
+
+                    {ehEquipe ? (
+                      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Irá participar?">
+                        {opcoes.map((o) => (
+                          <button
+                            key={o.valor}
+                            type="button"
+                            onClick={() => responderEnquete(currentEvento.id, p.alunoId, o.valor)}
+                            aria-pressed={p.resposta === o.valor}
+                            className={`min-h-[40px] rounded-xl text-sm font-black transition ${p.resposta === o.valor ? o.ativo : 'bg-slate-100 text-slate-600'}`}
+                          >
+                            {o.rotulo}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-black ${p.resposta === 'sim' ? 'bg-emerald-100 text-emerald-800' : p.resposta === 'nao' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>
+                        {p.resposta === 'sim' ? 'Sim ✓' : p.resposta === 'nao' ? 'Não ✗' : 'Pendente'}
+                      </span>
+                    )}
+
+                    {p.observacao && (
+                      <p className="text-xs italic text-slate-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">&ldquo;{p.observacao}&rdquo;</p>
+                    )}
+
+                    {currentEvento.ePago && podeVerFinanceiro && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-black text-slate-900">{formatarMoeda(p.valor || currentEvento.valorPorAluno)}</span>
+                        {p.statusPagamento === 'pago' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-black bg-emerald-100 text-emerald-800">
+                            <Check className="w-3 h-3 stroke-[3]" /> Pago{p.formaPagamento ? ` • ${p.formaPagamento}` : ''}
+                          </span>
+                        ) : p.statusPagamento === 'isento' ? (
+                          <span className="px-2 py-0.5 rounded-lg font-bold bg-slate-100 text-slate-600">Isento</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold bg-amber-100 text-amber-800">
+                            <Clock className="w-3 h-3" /> Pendente
+                          </span>
+                        )}
+                        {p.resposta === 'sim' && p.statusPagamento !== 'pago' && ['diretoria', 'secretaria'].includes(currentRole) && (
+                          <button type="button" onClick={() => handleOpenBaixa(p)} className="ml-auto inline-flex items-center gap-1 px-3 min-h-[36px] rounded-xl bg-emerald-600 text-white font-black">
+                            <DollarSign className="w-3.5 h-3.5" /> Dar baixa
+                          </button>
+                        )}
+                        {p.statusPagamento === 'pago' && currentRole === 'diretoria' && (
+                          <button type="button" onClick={() => setParticipanteForEstorno(p)} className="ml-auto px-3 min-h-[36px] rounded-xl bg-slate-100 text-slate-600 font-bold">
+                            Estornar
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ul>
+
+          {/* PLANILHA INTERATIVA DE PARTICIPAÇÃO (ESPELHO DE CIRCO + PASCOA.html) — tablet/desktop */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100/90 text-slate-700 border-b border-slate-200 text-[11px] uppercase tracking-wider font-black">

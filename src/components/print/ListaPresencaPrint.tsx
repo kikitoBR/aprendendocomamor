@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FolhaPrevia } from '@/components/print/FolhaPrevia';
 import { Student, Turma, EscolaConfig, ChamadaFrequencia } from '@/types';
 import { Logo } from '@/components/Logo';
 import { Printer, X } from 'lucide-react';
@@ -86,7 +87,7 @@ export const ListaPresencaPrint: React.FC<ListaPresencaPrintProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start p-2 sm:p-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start px-2 pb-6 pt-20 sm:px-4 lg:pt-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
       {/* Estilos Globais para Forçar Impressão em Modo Paisagem (Deitada) em 1 Página */}
       <style jsx global>{`
         @media print {
@@ -142,6 +143,7 @@ export const ListaPresencaPrint: React.FC<ListaPresencaPrintProps> = ({
       </div>
 
       {/* Folha A4 Paisagem (Landscape: 297mm x 210mm - 1 Página Fixa) */}
+      <FolhaPrevia larguraMm={297}>
       <div className="diario-a4-landscape w-full max-w-[297mm] min-h-[195mm] bg-white text-black p-3 sm:p-5 shadow-2xl print:shadow-none print:p-0 print:m-0 border border-slate-200 print:border-none font-sans text-[10.5px] leading-tight flex flex-col justify-between my-2">
         <div>
           {/* Cabeçalho */}
@@ -302,6 +304,7 @@ export const ListaPresencaPrint: React.FC<ListaPresencaPrintProps> = ({
           </div>
         </div>
       </div>
+      </FolhaPrevia>
     </div>
   );
 };

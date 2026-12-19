@@ -338,7 +338,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               {/* Filtro de Turmas para Professores */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5 text-xs border-b border-slate-100">
+              <div className="flex items-center gap-1.5 flex-wrap pb-1.5 text-xs border-b border-slate-100">
                 <span className="text-[11px] font-bold text-slate-400 shrink-0 mr-1 flex items-center gap-1">
                   <Filter className="w-3 h-3 text-teal-600" /> Turma:
                 </span>
@@ -1278,7 +1278,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
 
             {/* Filtro de Turmas do Mural */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs border-b border-slate-100">
+            <div className="flex items-center gap-1.5 flex-wrap pb-1 text-xs border-b border-slate-100">
               <span className="text-[11px] font-bold text-slate-400 shrink-0 mr-1 flex items-center gap-1">
                 <Filter className="w-3 h-3 text-orange-500" /> Turma:
               </span>

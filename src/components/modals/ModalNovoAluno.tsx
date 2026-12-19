@@ -292,11 +292,11 @@ export const ModalNovoAluno: React.FC<ModalNovoAlunoProps> = ({
         </div>
 
         {/* Abas de Navegação */}
-        <div className="flex border-b border-slate-200 bg-slate-50 px-6 gap-2 pt-3 overflow-x-auto">
+        <div className="grid grid-cols-2 sm:flex border-b border-slate-200 bg-slate-50 px-3 sm:px-6 gap-1 sm:gap-2 pt-3">
           <button
             type="button"
             onClick={() => setActiveTab('dados')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl font-bold text-xs transition border-b-2 ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 rounded-t-xl font-bold text-[11px] sm:text-xs text-left transition border-b-2 ${
               activeTab === 'dados'
                 ? 'bg-white text-orange-600 border-orange-500 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 border-transparent'
@@ -308,7 +308,7 @@ export const ModalNovoAluno: React.FC<ModalNovoAlunoProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('responsaveis')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl font-bold text-xs transition border-b-2 ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 rounded-t-xl font-bold text-[11px] sm:text-xs text-left transition border-b-2 ${
               activeTab === 'responsaveis'
                 ? 'bg-white text-orange-600 border-orange-500 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 border-transparent'
@@ -320,7 +320,7 @@ export const ModalNovoAluno: React.FC<ModalNovoAlunoProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('endereco')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl font-bold text-xs transition border-b-2 ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 rounded-t-xl font-bold text-[11px] sm:text-xs text-left transition border-b-2 ${
               activeTab === 'endereco'
                 ? 'bg-white text-orange-600 border-orange-500 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 border-transparent'
@@ -332,7 +332,7 @@ export const ModalNovoAluno: React.FC<ModalNovoAlunoProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('saude')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl font-bold text-xs transition border-b-2 ${
+            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-4 py-2.5 rounded-t-xl font-bold text-[11px] sm:text-xs text-left transition border-b-2 ${
               activeTab === 'saude'
                 ? 'bg-white text-orange-600 border-orange-500 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 border-transparent'

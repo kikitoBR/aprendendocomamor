@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FolhaPrevia } from '@/components/print/FolhaPrevia';
 import { EventoEscolar, EscolaConfig, Student } from '@/types';
 import { Logo } from '@/components/Logo';
 import { formatarDataBR, formatarMoeda } from '@/utils/helpers';
@@ -57,7 +58,7 @@ export const ListaEventoPrint: React.FC<ListaEventoPrintProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-xs flex justify-center items-start p-3 sm:p-5 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-xs flex justify-center items-start px-2 pb-6 pt-20 sm:px-4 lg:pt-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
       {/* Estilos Globais para Impressão Perfeita A4 */}
       <style jsx global>{`
         @media print {
@@ -99,6 +100,7 @@ export const ListaEventoPrint: React.FC<ListaEventoPrintProps> = ({
       </div>
 
       {/* Folha Timbrada Oficial A4 */}
+      <FolhaPrevia larguraMm={210}>
       <div className="bg-white w-full max-w-[210mm] min-h-[297mm] p-6 sm:p-8 rounded-2xl shadow-2xl print:shadow-none print:p-0 print:rounded-none text-slate-900 border border-slate-200 print:border-none my-6 print:my-0 flex flex-col justify-between">
         
         <div>
@@ -287,6 +289,7 @@ export const ListaEventoPrint: React.FC<ListaEventoPrintProps> = ({
         </div>
 
       </div>
+      </FolhaPrevia>
     </div>
   );
 };

@@ -202,10 +202,10 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
         )}
 
         {/* Navegação por Abas */}
-        <div className="border-b border-slate-200 px-4 sm:px-6 flex gap-2 sm:gap-4 overflow-x-auto bg-white shrink-0">
+        <div className="border-b border-slate-200 px-3 sm:px-6 grid grid-cols-2 sm:flex gap-x-2 sm:gap-4 bg-white shrink-0">
           <button
             onClick={() => setActiveTab('geral')}
-            className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap ${
+            className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition text-center sm:text-left sm:whitespace-nowrap ${
               activeTab === 'geral'
                 ? 'border-orange-500 text-orange-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -216,7 +216,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
 
           <button
             onClick={() => setActiveTab('saude')}
-            className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
+            className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition text-center sm:text-left sm:whitespace-nowrap flex items-center gap-1.5 ${
               activeTab === 'saude'
                 ? 'border-orange-500 text-orange-600'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -230,7 +230,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
             <>
               <button
                 onClick={() => setActiveTab('financeiro')}
-                className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
+                className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition text-center sm:text-left sm:whitespace-nowrap flex items-center gap-1.5 ${
                   activeTab === 'financeiro'
                     ? 'border-orange-500 text-orange-600'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -242,7 +242,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
 
               <button
                 onClick={() => setActiveTab('renovacoes')}
-                className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition whitespace-nowrap ${
+                className={`py-3 text-xs font-black uppercase tracking-wider border-b-2 transition text-center sm:text-left sm:whitespace-nowrap ${
                   activeTab === 'renovacoes'
                     ? 'border-orange-500 text-orange-600'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -417,7 +417,36 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
           {/* ABA FINANCEIRO (APENAS DIRETORIA E SECRETARIA) */}
           {!isProfessor && activeTab === 'financeiro' && (
             <div className="space-y-4">
-              <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+              {/* Celular: lista compacta (sem rolagem lateral) */}
+              <ul className="sm:hidden divide-y divide-slate-200 border border-slate-200 rounded-2xl">
+                {mensalidadesAluno.map((m) => (
+                  <li key={m.id} className="flex items-center justify-between gap-2 p-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 truncate">
+                        {m.mesReferencia} <span className="font-mono font-bold text-slate-400">• {rotuloParcela(m, mensalidadesAluno)}</span>
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Venc. {formatarDataBR(m.dataVencimento)} •{' '}
+                        <span className={m.status === 'Pago' ? 'text-emerald-700 font-bold' : m.status === 'Atrasado' ? 'text-rose-700 font-bold' : 'text-amber-700 font-bold'}>{m.status}</span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-black font-mono text-slate-900">{formatarMoeda(m.valorFinal)}</span>
+                      {m.status !== 'Pago' ? (
+                        <button onClick={() => onOpenBaixa(m, student)} className="bg-emerald-600 text-white font-bold px-3 min-h-[36px] rounded-lg text-[11px]">
+                          Baixar
+                        </button>
+                      ) : (
+                        <button onClick={() => onOpenRecibo(m, student)} className="w-9 h-9 flex items-center justify-center bg-slate-100 text-slate-700 rounded-lg" aria-label="Imprimir recibo">
+                          <Printer className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden sm:block overflow-x-auto border border-slate-200 rounded-2xl">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-100 text-slate-700 uppercase text-[10px] font-bold border-b border-slate-200">
                     <tr>

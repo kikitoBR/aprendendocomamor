@@ -138,11 +138,11 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
         </div>
 
         {/* Filtro de Turma */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="grid grid-cols-2 md:flex items-center gap-2 w-full md:w-auto">
           <select
             value={filtroTurma}
             onChange={(e) => setFiltroTurma(e.target.value)}
-            className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:bg-white"
+            className="w-full min-w-0 px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:bg-white"
           >
             <option value="todas">Todas as Turmas ({students.length})</option>
             {turmas.map((t) => (
@@ -156,7 +156,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
           <select
             value={filtroTurno}
             onChange={(e) => setFiltroTurno(e.target.value)}
-            className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:bg-white"
+            className="w-full min-w-0 px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:bg-white"
           >
             <option value="todos">Todos os Turnos</option>
             <option value="Manhã">Manhã</option>
@@ -165,7 +165,8 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
           </select>
 
           {/* Alternar Visualização */}
-          <div className="flex border border-slate-200 rounded-2xl p-1 bg-slate-50 shrink-0">
+          {/* No celular a lista é sempre em cartões (a tabela exigiria rolagem lateral) */}
+          <div className="hidden md:flex border border-slate-200 rounded-2xl p-1 bg-slate-50 shrink-0">
             <button
               onClick={() => setViewMode('cards')}
               className={`p-1.5 rounded-xl transition ${viewMode === 'cards' ? 'bg-white shadow-sm text-orange-600' : 'text-slate-400'}`}
@@ -190,8 +191,8 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
       </div>
 
       {/* MODO CARDS */}
-      {viewMode === 'cards' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      {(
+        <div className={`${viewMode === 'cards' ? 'grid' : 'grid md:hidden'} grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5`}>
           {alunosFiltrados.map((aluno) => {
             const telMae = aluno.responsaveis?.mae?.telefone;
             const zapLink = telMae ? linkWhatsApp(telMae, `Olá! Secretaria da Escola Aprendendo com Amor falando sobre ${aluno.nome}.`) : '';
@@ -301,7 +302,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
 
       {/* MODO TABELA DENSA */}
       {viewMode === 'tabela' && (
-        <div className="bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-sm">
+        <div className="hidden md:block bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-slate-100 text-slate-700 uppercase text-[10px] font-bold border-b border-slate-200">

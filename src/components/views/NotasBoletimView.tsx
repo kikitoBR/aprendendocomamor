@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { Student, Turma, BoletimAluno, Bimestre, DISCIPLINAS_FUNDAMENTAL_PADRAO, NotaItem } from '@/types';
 import { normalizarTexto } from '@/utils/helpers';
+import { useEhCelular } from '@/utils/useEhCelular';
 import {
   GraduationCap,
   Award,
@@ -57,6 +58,9 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
   );
   const [selectedBimestre, setSelectedBimestre] = useState<Bimestre>(1);
   const [layoutMode, setLayoutMode] = useState<'tabela' | 'cards'>('tabela');
+  // No celular sempre em cartões: a planilha exigiria rolagem lateral
+  const ehCelular = useEhCelular();
+  const layoutEfetivo = ehCelular ? 'cards' : layoutMode;
   const [selectedDisciplina, setSelectedDisciplina] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -427,8 +431,8 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Alternador de Layout (Tabela vs Cards para Mobile) */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            {/* Alternador de Layout (só tablet/desktop; no celular é sempre cartão) */}
+            <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
               <button
                 type="button"
                 onClick={() => setLayoutMode('tabela')}
@@ -465,7 +469,7 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
 
       {/* Grade de Lançamento de Notas */}
       {alunosDaTurma.length > 0 ? (
-        layoutMode === 'tabela' ? (
+        layoutEfetivo === 'tabela' ? (
           /* MODO TABELA: Com Coluna do Aluno e Ações Fixas (Sticky) */
           <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden space-y-2">
             

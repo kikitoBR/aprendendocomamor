@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FolhaPrevia } from '@/components/print/FolhaPrevia';
 import { Student, EscolaConfig } from '@/types';
 import { formatarDataBR } from '@/utils/helpers';
 import { Logo } from '@/components/Logo';
@@ -22,7 +23,7 @@ export const FichaMatriculaPrint: React.FC<FichaMatriculaPrintProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start p-2 sm:p-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center items-start px-2 pb-6 pt-20 sm:px-4 lg:pt-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
       {/* Estilos Globais de Impressão para Garantir 1 Página A4 Rigorosa */}
       <style jsx global>{`
         @media print {
@@ -78,6 +79,7 @@ export const FichaMatriculaPrint: React.FC<FichaMatriculaPrintProps> = ({
       </div>
 
       {/* Folha A4 Oficial da Ficha (Preenche toda a altura de 285mm em 1 Página A4 Fixa) */}
+      <FolhaPrevia larguraMm={210}>
       <div className="ficha-a4-page w-full max-w-[210mm] min-h-[285mm] bg-white text-black p-5 sm:p-6 shadow-2xl print:shadow-none print:p-0 print:m-0 border border-slate-200 print:border-none font-sans text-[11px] leading-tight flex flex-col justify-between my-2 sm:my-4">
         <div>
           {/* Cabeçalho Oficial com Logo e Foto */}
@@ -404,6 +406,7 @@ export const FichaMatriculaPrint: React.FC<FichaMatriculaPrintProps> = ({
           </div>
         </div>
       </div>
+      </FolhaPrevia>
     </div>
   );
 };

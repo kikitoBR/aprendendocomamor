@@ -75,6 +75,18 @@ body {
   .print\:border-none {
     border: none !important;
   }
+
+  /* Prévia A4 reduzida na tela volta ao tamanho natural na impressão */
+  .folha-previa-caixa {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .folha-previa {
+    transform: none !important;
+    width: auto !important;
+    margin-left: 0 !important;
+  }
 }
 
 /* Ocultar barra de rolagem horizontal mantendo scroll funcional */

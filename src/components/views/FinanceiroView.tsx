@@ -241,10 +241,10 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
       </div>
 
       {/* Seletor de Meses em Abas Roláveis */}
-      <div className="bg-white rounded-3xl p-3 border border-slate-100 shadow-sm flex items-center gap-1.5 overflow-x-auto">
+      <div className="bg-white rounded-3xl p-3 border border-slate-100 shadow-sm grid grid-cols-4 sm:grid-cols-6 md:flex md:items-center gap-1.5 md:overflow-x-auto">
         <button
           onClick={() => setMesSelecionado(0)}
-          className={`px-4 py-2 rounded-2xl text-xs font-bold shrink-0 transition ${
+          className={`col-span-4 sm:col-span-6 md:col-span-1 px-4 py-2 rounded-2xl text-xs font-bold shrink-0 transition ${
             mesSelecionado === 0
               ? 'bg-slate-900 text-white shadow-md'
               : 'text-slate-500 hover:bg-slate-100'
@@ -257,13 +257,14 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
           <button
             key={m.index}
             onClick={() => setMesSelecionado(m.index)}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold shrink-0 transition ${
+            className={`px-2 md:px-4 py-2 rounded-2xl text-xs font-bold shrink-0 transition ${
               mesSelecionado === m.index
                 ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/20'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            {m.nome}
+            <span className="md:hidden">{m.nome.slice(0, 3)}</span>
+            <span className="hidden md:inline">{m.nome}</span>
           </button>
         ))}
       </div>
@@ -361,7 +362,7 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
           </div>
 
           {/* Abas de Status com Contadores Reativos */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:overflow-x-auto pb-1 lg:pb-0">
             <button
               onClick={() => setStatusFiltro('todos')}
               className={`px-3.5 py-2 rounded-2xl text-xs font-bold shrink-0 transition flex items-center gap-1.5 ${

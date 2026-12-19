@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { FolhaPrevia } from '@/components/print/FolhaPrevia';
 import { Student, Mensalidade, EscolaConfig } from '@/types';
 import { formatarMoeda, formatarDataBR, rotuloParcela, ehMatricula } from '@/utils/helpers';
 import { Logo } from '@/components/Logo';
@@ -28,7 +29,7 @@ export const CarneMensalidadesPrint: React.FC<CarneMensalidadesPrintProps> = ({
     .sort((a, b) => a.mesIndex - b.mesIndex);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center p-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex justify-center px-2 pb-6 pt-20 sm:px-4 lg:pt-4 print-only-modal print:p-0 print:m-0 print:bg-white print:static print:inset-auto">
       {/* Barra de Ações */}
       <div className="fixed top-4 right-4 z-50 flex items-center gap-2 print:hidden bg-white/90 p-2 rounded-xl shadow-xl border border-slate-200 backdrop-blur">
         <button
@@ -49,6 +50,7 @@ export const CarneMensalidadesPrint: React.FC<CarneMensalidadesPrintProps> = ({
       </div>
 
       {/* Folhas do Carnê */}
+      <FolhaPrevia larguraMm={210}>
       <div className="w-full max-w-[210mm] bg-white text-black p-8 shadow-2xl print:shadow-none print:p-4 font-sans space-y-6">
         {/* Capa do Carnê */}
         <div className="border-4 border-amber-500 rounded-2xl p-6 text-center bg-amber-50/50 mb-8 print:mb-4">
@@ -141,6 +143,7 @@ export const CarneMensalidadesPrint: React.FC<CarneMensalidadesPrintProps> = ({
           ))}
         </div>
       </div>
+      </FolhaPrevia>
     </div>
   );
 };
