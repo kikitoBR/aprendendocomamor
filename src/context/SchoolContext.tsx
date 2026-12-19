@@ -345,6 +345,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (savedRole) setCurrentRole(savedRole as PerfilUsuario);
       const savedParentStudent = localStorage.getItem(STORAGE_KEYS.PARENT_STUDENT_ID);
       if (savedParentStudent) setParentStudentIdState(savedParentStudent);
+
+      // Já existe uma cópia dos dados neste aparelho: mostra a tela na hora,
+      // sem a tela de carregamento. O banco atualiza tudo em segundo plano logo em seguida.
+      if (savedStudents) setIsHydrated(true);
     } catch (err) {
       console.error('Erro ao ler cache local:', err);
     }

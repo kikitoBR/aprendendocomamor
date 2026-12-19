@@ -7,8 +7,25 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    // Todas as consultas em paralelo (antes eram ~9 em sequência, somando a latência de cada uma)
+    const [configRows, turmaRows, alunoRows, mensalidadeRows, despesaRows, frequenciaRows, avisoRows, boletins] = await Promise.all([
+      query<any[]>('SELECT * FROM escola_config LIMIT 1'),
+      query<any[]>('SELECT * FROM turmas ORDER BY nome ASC'),
+      query<any[]>('SELECT * FROM alunos ORDER BY nome ASC'),
+      query<any[]>('SELECT * FROM mensalidades ORDER BY ano ASC, mesIndex ASC, alunoNome ASC'),
+      query<any[]>('SELECT * FROM despesas ORDER BY ano DESC, mesIndex DESC'),
+      query<any[]>('SELECT * FROM frequencias ORDER BY data DESC'),
+      query<any[]>('SELECT * FROM avisos ORDER BY fixado DESC, data DESC'),
+      // Boletins: falha aqui não derruba o restante da sincronização
+      listarBoletins().catch((err) => {
+        console.error('Erro ao carregar boletins no /api/sync:', err);
+        return null;
+      }),
+      // Migração automática da coluna familiaId (usada nas gravações); não bloqueia a leitura
+      garantirColunaFamilia().catch((err) => console.error('Erro ao garantir coluna familiaId:', err)),
+    ]);
+
     // 1. Configuração
-    const configRows = await query<any[]>('SELECT * FROM escola_config LIMIT 1');
     const rawConfig = configRows[0] || {};
     const config = {
       nome: rawConfig.nome || 'Escola Aprendendo com Amor',
@@ -35,7 +52,6 @@ export async function GET() {
     };
 
     // 2. Turmas
-    const turmaRows = await query<any[]>('SELECT * FROM turmas ORDER BY nome ASC');
     const turmas = turmaRows.map((t) => ({
       id: t.id,
       nome: t.nome,
@@ -52,12 +68,6 @@ export async function GET() {
     }));
 
     // 3. Alunos (garante a coluna familiaId; se falhar, segue sem vínculo de família)
-    try {
-      await garantirColunaFamilia();
-    } catch (err) {
-      console.error('Erro ao garantir coluna familiaId:', err);
-    }
-    const alunoRows = await query<any[]>('SELECT * FROM alunos ORDER BY nome ASC');
     const students = alunoRows.map((s) => ({
       id: s.id,
       matricula: s.matricula,
@@ -89,7 +99,6 @@ export async function GET() {
     }));
 
     // 4. Mensalidades
-    const mensalidadeRows = await query<any[]>('SELECT * FROM mensalidades ORDER BY ano ASC, mesIndex ASC, alunoNome ASC');
     const mensalidades = mensalidadeRows.map((m) => ({
       id: m.id,
       alunoId: m.alunoId,
@@ -114,7 +123,6 @@ export async function GET() {
     }));
 
     // 5. Despesas
-    const despesaRows = await query<any[]>('SELECT * FROM despesas ORDER BY ano DESC, mesIndex DESC');
     const despesas = despesaRows.map((d) => ({
       id: d.id,
       descricao: d.descricao,
@@ -131,7 +139,6 @@ export async function GET() {
     }));
 
     // 6. Frequências
-    const frequenciaRows = await query<any[]>('SELECT * FROM frequencias ORDER BY data DESC');
     const frequencias = frequenciaRows.map((f) => ({
       id: f.id,
       turmaId: f.turmaId,
@@ -146,7 +153,6 @@ export async function GET() {
     }));
 
     // 7. Avisos
-    const avisoRows = await query<any[]>('SELECT * FROM avisos ORDER BY fixado DESC, data DESC');
     const avisos = avisoRows.map((a) => {
       let turmasIds: string[] = ['todas'];
       if (a.turmaId) {
@@ -186,12 +192,6 @@ export async function GET() {
     });
 
     // 8. Boletins (notas). Falha aqui não derruba o restante da sincronização.
-    let boletins: Awaited<ReturnType<typeof listarBoletins>> | null = null;
-    try {
-      boletins = await listarBoletins();
-    } catch (err) {
-      console.error('Erro ao carregar boletins no /api/sync:', err);
-    }
 
     return NextResponse.json({
       success: true,
