@@ -14,6 +14,7 @@ import {
   FileText,
   Check,
 } from 'lucide-react';
+import { dataLocalISO } from '@/utils/helpers';
 
 interface ModalNovoEventoProps {
   isOpen: boolean;
@@ -81,8 +82,8 @@ export const ModalNovoEvento: React.FC<ModalNovoEventoProps> = ({
       const hoje = new Date();
       const em15Dias = new Date(hoje.getTime() + 15 * 24 * 60 * 60 * 1000);
       const em10Dias = new Date(hoje.getTime() + 10 * 24 * 60 * 60 * 1000);
-      setDataEvento(em15Dias.toISOString().slice(0, 10));
-      setPrazoEnquete(em10Dias.toISOString().slice(0, 10));
+      setDataEvento(dataLocalISO(em15Dias));
+      setPrazoEnquete(dataLocalISO(em10Dias));
       setHorario('13:30 às 16:30');
       setLocal('Pátio & Bosque da Escola');
       setTodasTurmas(true);

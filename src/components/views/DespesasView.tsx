@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { Despesa, CategoriaDespesa } from '@/types';
-import { formatarMoeda, formatarDataBR, mesesAno } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, mesesAno, dataLocalISO } from '@/utils/helpers';
 import * as XLSX from 'xlsx';
 import {
   TrendingDown,
@@ -111,7 +111,7 @@ export const DespesasView: React.FC = () => {
         valor: Number(valor),
         dataVencimento,
         status,
-        dataPagamento: status === 'Pago' ? new Date().toISOString().slice(0, 10) : undefined,
+        dataPagamento: status === 'Pago' ? dataLocalISO() : undefined,
       });
     } else {
       addDespesa({
@@ -122,7 +122,7 @@ export const DespesasView: React.FC = () => {
         mesIndex: mesSelecionado,
         ano: 2026,
         dataVencimento,
-        dataPagamento: status === 'Pago' ? new Date().toISOString().slice(0, 10) : undefined,
+        dataPagamento: status === 'Pago' ? dataLocalISO() : undefined,
         status,
         formaPagamento: 'PIX / Débito',
       });

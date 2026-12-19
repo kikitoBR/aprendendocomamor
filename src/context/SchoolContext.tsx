@@ -34,12 +34,7 @@ import {
   realMensalidades,
   realDespesas,
 } from '@/data/realData';
-import {
-  gerarMensalidadesParaAluno,
-  gerarNumeroMatricula,
-  gerarNumeroRecibo,
-  calcularIdade,
-} from '@/utils/helpers';
+import { gerarMensalidadesParaAluno, gerarNumeroMatricula, gerarNumeroRecibo, calcularIdade, dataLocalISO } from '@/utils/helpers';
 import { ToastNotification, ToastItem } from '@/components/ui/ToastNotification';
 
 interface SchoolContextType {
@@ -204,6 +199,30 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }, 4000);
     },
     []
+  );
+
+  // Persistência no MySQL com verificação de resposta: avisa o usuário quando o servidor
+  // recusa a gravação (antes, erros HTTP 500 passavam em silêncio e a alteração sumia no próximo sync).
+  const salvarNoBanco = useCallback(
+    async (url: string, init: RequestInit, contexto: string) => {
+      try {
+        const res = await fetch(url, init);
+        const json = await res.json().catch(() => null);
+        if (!res.ok || (json && json.success === false)) {
+          throw new Error((json && json.error) || `HTTP ${res.status}`);
+        }
+        setDbConnected(true);
+      } catch (e) {
+        console.error(contexto, e);
+        setDbConnected(false);
+        notify(
+          'A alteração ficou salva só neste aparelho e NÃO foi gravada no banco de dados. Verifique a conexão e tente novamente.',
+          'error',
+          contexto.replace(/ no MySQL$/, '')
+        );
+      }
+    },
+    [notify]
   );
 
   const dismissToast = useCallback((id: string) => {
@@ -390,62 +409,56 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const novasMens = gerarMensalidadesParaAluno(newStudent, Number(config.anoLetivoAtivo) || 2026, newStudent.diaVencimentoPadrao);
     setMensalidades((prev) => [...prev, ...novasMens]);
 
-    // Persistência assíncrona no MySQL
-    fetch('/api/students', {
+    // Persistência assíncrona no MySQL (aluno primeiro, depois o carnê)
+    salvarNoBanco('/api/students', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newStudent),
-    }).catch((e) => console.error('Erro ao salvar aluno no MySQL:', e));
-
-    fetch('/api/mensalidades', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(novasMens),
-    }).catch((e) => console.error('Erro ao gerar mensalidades no MySQL:', e));
+    }, 'Erro ao salvar aluno no MySQL').then(() =>
+      salvarNoBanco('/api/mensalidades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(novasMens),
+      }, 'Erro ao gerar mensalidades no MySQL')
+    );
 
     notify(`Aluno(a) ${newStudent.nome} matriculado(a) com sucesso!`, 'success', 'Matrícula Concluída');
     return newStudent;
   };
 
   const updateStudent = (id: string, data: Partial<Student>) => {
-    let updatedAluno: Student | null = null;
+    // Calcula o aluno atualizado fora do updater do setState: o React pode adiar a execução
+    // do updater, e nesse caso a gravação no MySQL era pulada silenciosamente.
+    const atual = students.find((s) => s.id === id);
+    if (!atual) return;
+    const updatedAluno: Student = {
+      ...atual,
+      ...data,
+      idadeCalculada: data.dataNascimento ? calcularIdade(data.dataNascimento) : atual.idadeCalculada,
+      updatedAt: new Date().toISOString(),
+    };
 
-    setStudents((prev) =>
-      prev.map((s) => {
-        if (s.id !== id) return s;
-        const updated = {
-          ...s,
-          ...data,
-          idadeCalculada: data.dataNascimento ? calcularIdade(data.dataNascimento) : s.idadeCalculada,
-          updatedAt: new Date().toISOString(),
-        };
-        updatedAluno = updated;
+    setStudents((prev) => prev.map((s) => (s.id === id ? updatedAluno : s)));
 
-        if (data.nome || data.turmaNome) {
-          setMensalidades((mensPrev) =>
-            mensPrev.map((m) =>
-              m.alunoId === id
-                ? {
-                    ...m,
-                    alunoNome: data.nome || m.alunoNome,
-                    turmaNome: data.turmaNome || m.turmaNome,
-                  }
-                : m
-            )
-          );
-        }
-
-        return updated;
-      })
-    );
-
-    if (updatedAluno) {
-      fetch('/api/students', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedAluno),
-      }).catch((e) => console.error('Erro ao atualizar aluno no MySQL:', e));
+    if (data.nome || data.turmaNome) {
+      setMensalidades((mensPrev) =>
+        mensPrev.map((m) =>
+          m.alunoId === id
+            ? {
+                ...m,
+                alunoNome: data.nome || m.alunoNome,
+                turmaNome: data.turmaNome || m.turmaNome,
+              }
+            : m
+        )
+      );
     }
+
+    salvarNoBanco('/api/students', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updatedAluno),
+    }, 'Erro ao atualizar aluno no MySQL');
 
     notify('Dados cadastrais do aluno atualizados com sucesso!', 'success', 'Cadastro Atualizado');
   };
@@ -455,9 +468,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setStudents((prev) => prev.filter((s) => s.id !== id));
     setMensalidades((prev) => prev.filter((m) => m.alunoId !== id));
 
-    fetch(`/api/students?id=${id}`, {
+    salvarNoBanco(`/api/students?id=${id}`, {
       method: 'DELETE',
-    }).catch((e) => console.error('Erro ao excluir aluno no MySQL:', e));
+    }, 'Erro ao excluir aluno no MySQL');
 
     notify(`Matrícula de ${aluno?.nome || 'aluno'} e histórico excluídos.`, 'info', 'Matrícula Removida');
   };
@@ -470,37 +483,34 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const newTurma: Turma = { ...data, id };
     setTurmas((prev) => [...prev, newTurma]);
 
-    fetch('/api/turmas', {
+    salvarNoBanco('/api/turmas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newTurma),
-    }).catch((e) => console.error('Erro ao salvar turma no MySQL:', e));
+    }, 'Erro ao salvar turma no MySQL');
 
     notify(`Turma ${data.nome} criada com sucesso!`, 'success', 'Turma Cadastrada');
   };
 
   const updateTurma = (id: string, data: Partial<Turma>) => {
-    setTurmas((prev) =>
-      prev.map((t) => {
-        if (t.id !== id) return t;
-        const updated = { ...t, ...data };
-        fetch('/api/turmas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updated),
-        }).catch((e) => console.error('Erro ao atualizar turma no MySQL:', e));
-        return updated;
-      })
-    );
+    const atual = turmas.find((t) => t.id === id);
+    if (!atual) return;
+    const updated: Turma = { ...atual, ...data };
+    setTurmas((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    salvarNoBanco('/api/turmas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated),
+    }, 'Erro ao atualizar turma no MySQL');
     notify('Dados da turma atualizados com sucesso!', 'success', 'Turma Atualizada');
   };
 
   const deleteTurma = (id: string) => {
     setTurmas((prev) => prev.filter((t) => t.id !== id));
 
-    fetch(`/api/turmas?id=${id}`, {
+    salvarNoBanco(`/api/turmas?id=${id}`, {
       method: 'DELETE',
-    }).catch((e) => console.error('Erro ao excluir turma no MySQL:', e));
+    }, 'Erro ao excluir turma no MySQL');
 
     notify('Turma removida com sucesso.', 'info', 'Turma Excluída');
   };
@@ -517,84 +527,92 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       pagoPor?: string;
     }
   ) => {
-    const reciboNum = gerarNumeroRecibo(Math.floor(Math.random() * 9000) + 1000);
-    setMensalidades((prev) =>
-      prev.map((m) => {
-        if (m.id !== id) return m;
-        const desc = pagamento.desconto !== undefined ? pagamento.desconto : m.desconto;
-        const acresc = pagamento.acrescimo !== undefined ? pagamento.acrescimo : m.acrescimo;
-        const valorFinal = Math.max(0, m.valorOriginal - desc + acresc);
+    const m = mensalidades.find((x) => x.id === id);
+    if (!m) return;
 
-        const updated = {
-          ...m,
-          status: 'Pago' as const,
+    // Número de recibo sequencial por ano (antes era aleatório entre 1000 e 9999 e repetia).
+    const anoRecibo = Number((pagamento.dataPagamento || '').slice(0, 4)) || new Date().getFullYear();
+    const prefixo = `REC-${anoRecibo}-`;
+    const maiorSeq = mensalidades.reduce((max, x) => {
+      if (!x.numeroRecibo || !x.numeroRecibo.startsWith(prefixo)) return max;
+      const seq = parseInt(x.numeroRecibo.slice(prefixo.length), 10);
+      return Number.isFinite(seq) && seq > max ? seq : max;
+    }, 0);
+    const reciboNum = gerarNumeroRecibo(maiorSeq + 1, anoRecibo);
+
+    const desc = pagamento.desconto !== undefined ? pagamento.desconto : m.desconto;
+    const acresc = pagamento.acrescimo !== undefined ? pagamento.acrescimo : m.acrescimo;
+    const valorFinal = Math.max(0, m.valorOriginal - desc + acresc);
+
+    const updated: Mensalidade = {
+      ...m,
+      status: 'Pago',
+      dataPagamento: pagamento.dataPagamento,
+      formaPagamento: pagamento.formaPagamento,
+      desconto: desc,
+      acrescimo: acresc,
+      valorFinal,
+      numeroRecibo: m.numeroRecibo || reciboNum,
+      observacoes: pagamento.observacoes || '',
+      pagoPor: pagamento.pagoPor || '',
+    };
+
+    setMensalidades((prev) => prev.map((x) => (x.id === id ? updated : x)));
+
+    salvarNoBanco('/api/mensalidades', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        data: {
+          status: 'Pago',
           dataPagamento: pagamento.dataPagamento,
           formaPagamento: pagamento.formaPagamento,
           desconto: desc,
           acrescimo: acresc,
           valorFinal,
-          numeroRecibo: m.numeroRecibo || reciboNum,
+          numeroRecibo: updated.numeroRecibo,
           observacoes: pagamento.observacoes || '',
           pagoPor: pagamento.pagoPor || '',
-        };
-
-        fetch('/api/mensalidades', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id,
-            data: {
-              status: 'Pago',
-              dataPagamento: pagamento.dataPagamento,
-              formaPagamento: pagamento.formaPagamento,
-              desconto: desc,
-              acrescimo: acresc,
-              valorFinal,
-              numeroRecibo: updated.numeroRecibo,
-              observacoes: pagamento.observacoes || '',
-              pagoPor: pagamento.pagoPor || '',
-            },
-          }),
-        }).catch((e) => console.error('Erro ao baixar mensalidade no MySQL:', e));
-
-        return updated;
-      })
-    );
+        },
+      }),
+    }, 'Erro ao baixar mensalidade no MySQL');
 
     notify('Pagamento registrado com sucesso! Recibo gerado.', 'success', 'Baixa de Mensalidade');
   };
 
   const estornarMensalidade = (id: string) => {
+    const obs = 'Estornado em ' + new Date().toLocaleDateString('pt-BR');
+
     setMensalidades((prev) =>
-      prev.map((m) => {
-        if (m.id !== id) return m;
-        const obs = 'Estornado em ' + new Date().toLocaleDateString('pt-BR');
-
-        fetch('/api/mensalidades', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id,
-            data: {
-              status: 'Pendente',
-              dataPagamento: null,
-              formaPagamento: null,
-              numeroRecibo: null,
+      prev.map((m) =>
+        m.id !== id
+          ? m
+          : {
+              ...m,
+              status: 'Pendente' as const,
+              dataPagamento: undefined,
+              formaPagamento: undefined,
+              numeroRecibo: undefined,
               observacoes: obs,
-            },
-          }),
-        }).catch((e) => console.error('Erro ao estornar no MySQL:', e));
-
-        return {
-          ...m,
-          status: 'Pendente' as const,
-          dataPagamento: undefined,
-          formaPagamento: undefined,
-          numeroRecibo: undefined,
-          observacoes: obs,
-        };
-      })
+            }
+      )
     );
+
+    salvarNoBanco('/api/mensalidades', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        data: {
+          status: 'Pendente',
+          dataPagamento: null,
+          formaPagamento: null,
+          numeroRecibo: null,
+          observacoes: obs,
+        },
+      }),
+    }, 'Erro ao estornar no MySQL');
 
     notify('Pagamento estornado com sucesso. A mensalidade voltou para pendente.', 'warning', 'Estorno Realizado');
   };
@@ -608,11 +626,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return [...outras, ...novas];
     });
 
-    fetch('/api/mensalidades', {
+    salvarNoBanco('/api/mensalidades', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(novas),
-    }).catch((e) => console.error('Erro ao gerar carnês no MySQL:', e));
+    }, 'Erro ao gerar carnês no MySQL');
 
     notify(`Carnê de ${ano} gerado com sucesso!`, 'success', 'Carnê Gerado');
   };
@@ -620,11 +638,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const atualizarMensalidade = (id: string, data: Partial<Mensalidade>) => {
     setMensalidades((prev) => prev.map((m) => (m.id === id ? { ...m, ...data } : m)));
 
-    fetch('/api/mensalidades', {
+    salvarNoBanco('/api/mensalidades', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, data }),
-    }).catch((e) => console.error('Erro ao atualizar mensalidade no MySQL:', e));
+    }, 'Erro ao atualizar mensalidade no MySQL');
 
     notify('Mensalidade atualizada!', 'success', 'Mensalidade');
   };
@@ -635,61 +653,53 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const newDespesa: Despesa = { ...despesaData, id };
     setDespesas((prev) => [newDespesa, ...prev]);
 
-    fetch('/api/despesas', {
+    salvarNoBanco('/api/despesas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newDespesa),
-    }).catch((e) => console.error('Erro ao salvar despesa no MySQL:', e));
+    }, 'Erro ao salvar despesa no MySQL');
 
     notify(`Despesa "${despesaData.descricao}" cadastrada!`, 'success', 'Despesa Adicionada');
   };
 
   const updateDespesa = (id: string, data: Partial<Despesa>) => {
-    setDespesas((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        const updated = { ...d, ...data };
-        fetch('/api/despesas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updated),
-        }).catch((e) => console.error('Erro ao atualizar despesa no MySQL:', e));
-        return updated;
-      })
-    );
+    const atual = despesas.find((d) => d.id === id);
+    if (!atual) return;
+    const updated: Despesa = { ...atual, ...data };
+    setDespesas((prev) => prev.map((d) => (d.id === id ? updated : d)));
+    salvarNoBanco('/api/despesas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated),
+    }, 'Erro ao atualizar despesa no MySQL');
     notify('Despesa atualizada com sucesso!', 'success', 'Despesa');
   };
 
   const deleteDespesa = (id: string) => {
     setDespesas((prev) => prev.filter((d) => d.id !== id));
 
-    fetch(`/api/despesas?id=${id}`, {
+    salvarNoBanco(`/api/despesas?id=${id}`, {
       method: 'DELETE',
-    }).catch((e) => console.error('Erro ao excluir despesa no MySQL:', e));
+    }, 'Erro ao excluir despesa no MySQL');
 
     notify('Despesa removida do registro financeiro.', 'info', 'Despesa Excluída');
   };
 
   const pagarDespesa = (id: string, dataPagamento?: string, formaPagamento?: string) => {
-    setDespesas((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        const updated: Despesa = {
-          ...d,
-          status: 'Pago',
-          dataPagamento: dataPagamento || new Date().toISOString().slice(0, 10),
-          formaPagamento: formaPagamento || 'PIX / Débito',
-        };
-
-        fetch('/api/despesas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(updated),
-        }).catch((e) => console.error('Erro ao pagar despesa no MySQL:', e));
-
-        return updated;
-      })
-    );
+    const atual = despesas.find((d) => d.id === id);
+    if (!atual) return;
+    const updated: Despesa = {
+      ...atual,
+      status: 'Pago',
+      dataPagamento: dataPagamento || dataLocalISO(),
+      formaPagamento: formaPagamento || 'PIX / Débito',
+    };
+    setDespesas((prev) => prev.map((d) => (d.id === id ? updated : d)));
+    salvarNoBanco('/api/despesas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updated),
+    }, 'Erro ao pagar despesa no MySQL');
     notify('Despesa baixada como quitada!', 'success', 'Baixa de Despesa');
   };
 
@@ -707,11 +717,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return [novaChamada, ...semEsta];
     });
 
-    fetch('/api/frequencias', {
+    salvarNoBanco('/api/frequencias', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(novaChamada),
-    }).catch((e) => console.error('Erro ao salvar chamada no MySQL:', e));
+    }, 'Erro ao salvar chamada no MySQL');
 
     const presentes = chamadaData.registros.filter((r) => r.status === 'Presente').length;
     const faltas = chamadaData.registros.filter((r) => r.status === 'Falta').length;
@@ -837,11 +847,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const newAviso: Aviso = { ...avisoData, id };
     setAvisos((prev) => [{ ...newAviso }, ...prev]);
 
-    fetch('/api/avisos', {
+    salvarNoBanco('/api/avisos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newAviso),
-    }).catch((e) => console.error('Erro ao salvar aviso no MySQL:', e));
+    }, 'Erro ao salvar aviso no MySQL');
 
     notify('Novo aviso publicado no mural!', 'success', 'Mural Escolar');
   };
@@ -849,11 +859,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updateAviso = (aviso: Aviso) => {
     setAvisos((prev) => prev.map((a) => (a.id === aviso.id ? { ...aviso } : a)));
 
-    fetch('/api/avisos', {
+    salvarNoBanco('/api/avisos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(aviso),
-    }).catch((e) => console.error('Erro ao atualizar aviso no MySQL:', e));
+    }, 'Erro ao atualizar aviso no MySQL');
 
     notify('Aviso atualizado com sucesso!', 'success', 'Mural Escolar');
   };
@@ -861,9 +871,9 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteAviso = (id: string) => {
     setAvisos((prev) => prev.filter((a) => a.id !== id));
 
-    fetch(`/api/avisos?id=${id}`, {
+    salvarNoBanco(`/api/avisos?id=${id}`, {
       method: 'DELETE',
-    }).catch((e) => console.error('Erro ao excluir aviso no MySQL:', e));
+    }, 'Erro ao excluir aviso no MySQL');
 
     notify('Aviso removido do mural.', 'info', 'Mural');
   };
@@ -945,7 +955,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             return {
               ...p,
               resposta,
-              dataResposta: new Date().toISOString().slice(0, 10),
+              dataResposta: dataLocalISO(),
               respondidoPor: respondidoPor || (currentRole === 'responsavel' ? 'Pais (Portal)' : 'Secretaria'),
               observacao: observacao !== undefined ? observacao : p.observacao,
               statusPagamento: resposta === 'nao' ? ('isento' as const) : p.statusPagamento,
@@ -959,7 +969,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             turmaId: st?.turmaId || 'turma',
             turmaNome: st?.turmaNome || 'Turma',
             resposta,
-            dataResposta: new Date().toISOString().slice(0, 10),
+            dataResposta: dataLocalISO(),
             respondidoPor: respondidoPor || (currentRole === 'responsavel' ? 'Pais (Portal)' : 'Secretaria'),
             observacao,
             valor: ev.ePago ? ev.valorPorAluno : 0,
@@ -1066,11 +1076,11 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const updated = { ...config, ...newConfig };
     setConfig(updated);
 
-    fetch('/api/config', {
+    salvarNoBanco('/api/config', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updated),
-    }).catch((e) => console.error('Erro ao atualizar configurações no MySQL:', e));
+    }, 'Erro ao atualizar configurações no MySQL');
 
     notify('Configurações da escola salvas com sucesso!', 'success', 'Configurações Atualizadas');
   };
@@ -1114,7 +1124,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `backup_escola_aprendendocomamor_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `backup_escola_aprendendocomamor_${dataLocalISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     notify('Arquivo de backup exportado para o seu computador!', 'success', 'Backup Exportado');

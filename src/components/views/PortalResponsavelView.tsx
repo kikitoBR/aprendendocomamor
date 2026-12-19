@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { Student, Mensalidade, Turma, ChamadaFrequencia, BoletimAluno, DISCIPLINAS_FUNDAMENTAL_PADRAO } from '@/types';
-import { formatarMoeda, formatarDataBR, linkWhatsApp, mesesAno } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, linkWhatsApp, mesesAno, dataLocalISO } from '@/utils/helpers';
 import {
   Heart,
   Calendar,
@@ -182,7 +182,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
   const totalPresencas = Object.values(mapaPresencas).filter((p) => p.status === 'Presente').length;
   const totalFaltas = Object.values(mapaPresencas).filter((p) => p.status === 'Falta').length;
   const totalJustificadas = Object.values(mapaPresencas).filter((p) => p.status === 'Justificada').length;
-  const hojeIso = new Date().toISOString().slice(0, 10);
+  const hojeIso = dataLocalISO();
   const chamadaHoje = frequencias.find((f) => f.turmaId === currentStudent?.turmaId && f.data === hojeIso);
   const todasChamadasTurmaComRegistro = frequencias
     .filter((f) => f.turmaId === currentStudent?.turmaId && (f.conteudoMinistrado || (f.fotosAtividades && f.fotosAtividades.length > 0)))

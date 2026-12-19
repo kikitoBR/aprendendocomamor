@@ -3,11 +3,11 @@ const mysql = require(path.join(process.cwd(), 'node_modules', 'mysql2', 'promis
 
 async function setMaternalFrequenciasAgosto() {
   const connection = await mysql.createConnection({
-    host: 'srv1194.hstgr.io',
-    port: 3306,
-    user: 'u825658242_escola',
-    password: process.env.DB_PASSWORD || '44434241Mm.',
-    database: 'u825658242_escola',
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
   });
 
   // 1. Buscar os alunos do Maternal

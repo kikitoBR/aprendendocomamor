@@ -2,18 +2,25 @@ import mysql from 'mysql2/promise';
 
 // Pool de conexão único reutilizável no Next.js
 declare global {
-  // eslint-disable-next-line no-var
   var _mysqlPool: mysql.Pool | undefined;
+}
+
+function envObrigatoria(nome: string): string {
+  const valor = process.env[nome];
+  if (!valor) {
+    throw new Error(`Variável de ambiente ${nome} não configurada (defina em .env.local ou no painel da hospedagem).`);
+  }
+  return valor;
 }
 
 const getPool = (): mysql.Pool => {
   if (!global._mysqlPool) {
     global._mysqlPool = mysql.createPool({
-      host: process.env.DB_HOST || 'srv1194.hstgr.io',
+      host: envObrigatoria('DB_HOST'),
       port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || 'u825658242_escola',
-      password: process.env.DB_PASSWORD || '44434241Mm.',
-      database: process.env.DB_NAME || 'u825658242_escola',
+      user: envObrigatoria('DB_USER'),
+      password: envObrigatoria('DB_PASSWORD'),
+      database: envObrigatoria('DB_NAME'),
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
@@ -24,10 +31,9 @@ const getPool = (): mysql.Pool => {
   return global._mysqlPool;
 };
 
-export const pool = getPool();
 
-export async function query<T = any>(sql: string, params: any[] = []): Promise<T> {
-  const connection = await pool.getConnection();
+export async function query<T = unknown>(sql: string, params: unknown[] = []): Promise<T> {
+  const connection = await getPool().getConnection();
   try {
     const [results] = await connection.query(sql, params);
     return results as T;

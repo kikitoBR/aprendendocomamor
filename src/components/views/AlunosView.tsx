@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { Student, Turma } from '@/types';
-import { formatarDataBR, linkWhatsApp, normalizarTexto } from '@/utils/helpers';
+import { formatarDataBR, linkWhatsApp, normalizarTexto, dataLocalISO } from '@/utils/helpers';
 import * as XLSX from 'xlsx';
 import {
   Search,
@@ -87,7 +87,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
     const worksheet = XLSX.utils.json_to_sheet(dadosExcel);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Alunos');
-    XLSX.writeFile(workbook, `alunos_aprendendo_com_amor_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(workbook, `alunos_aprendendo_com_amor_${dataLocalISO()}.xlsx`);
   };
 
   return (

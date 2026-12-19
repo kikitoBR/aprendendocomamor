@@ -1,5 +1,6 @@
 import { Student, Turma, Mensalidade, EscolaConfig, Aviso, Despesa, ChamadaFrequencia, BoletimAluno, DISCIPLINAS_FUNDAMENTAL_PADRAO, EventoEscolar } from '@/types';
 import { realStudents, realMensalidades, realDespesas } from './realData';
+import { dataLocalISO } from '@/utils/helpers';
 
 // SVGs elegantes como base64 para demonstração offline de fotos de atividades escolares
 const sampleFotoPintura = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'><rect width='400' height='400' fill='%23fed7aa'/><circle cx='200' cy='160' r='60' fill='%23f97316'/><path d='M100 320 C100 240, 300 240, 300 320 Z' fill='%23ea580c'/><text x='200' y='360' font-family='sans-serif' font-size='20' font-weight='bold' fill='%237c2d12' text-anchor='middle'>🎨 Pintura com Guache</text></svg>";
@@ -7,7 +8,7 @@ const sampleFotoMassinha = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.or
 const sampleFotoHistoria = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'><rect width='400' height='400' fill='%23fef08a'/><rect x='110' y='110' width='180' height='140' rx='16' fill='%23eab308'/><circle cx='200' cy='180' r='35' fill='%23ca8a04'/><text x='200' y='340' font-family='sans-serif' font-size='20' font-weight='bold' fill='%23713f12' text-anchor='middle'>📖 Roda de Histórias</text></svg>";
 const sampleFotoParquinho = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400' viewBox='0 0 400 400'><rect width='400' height='400' fill='%23e0e7ff'/><circle cx='200' cy='140' r='50' fill='%236366f1'/><rect x='120' y='220' width='160' height='70' rx='14' fill='%234f46e5'/><text x='200' y='350' font-family='sans-serif' font-size='20' font-weight='bold' fill='%23312e81' text-anchor='middle'>🛝 Recreação ao Ar Livre</text></svg>";
 
-const getHojeIso = () => new Date().toISOString().slice(0, 10);
+const getHojeIso = () => dataLocalISO();
 
 export const initialFrequencias: ChamadaFrequencia[] = [
   {

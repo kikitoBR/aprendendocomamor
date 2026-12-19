@@ -1,8 +1,29 @@
 import { Student, Mensalidade, EscolaConfig, Aviso } from '@/types';
 
+/**
+ * Data de hoje (ou da data informada) no formato YYYY-MM-DD usando o fuso local.
+ * Evita o bug de `toISOString()`, que usa UTC e no Brasil vira o dia seguinte após as 21h.
+ */
+export function dataLocalISO(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dia}`;
+}
+
+/**
+ * Converte 'YYYY-MM-DD' em Date no fuso local (new Date('YYYY-MM-DD') interpreta como UTC
+ * e no Brasil recua um dia, ex.: 01/06 vira 31/05).
+ */
+export function parseDataLocal(data: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(data);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(data);
+}
+
 export function calcularIdade(dataNascimento: string): string {
   if (!dataNascimento) return '';
-  const nasc = new Date(dataNascimento);
+  const nasc = parseDataLocal(dataNascimento);
   if (isNaN(nasc.getTime())) return '';
 
   const hoje = new Date();
@@ -181,8 +202,9 @@ export function gerarMensagemRecibo(
 
 export function valorPorExtenso(valor: number): string {
   // Conversor simplificado de moeda para recibos oficiais
-  const inteiros = Math.floor(valor);
-  const centavos = Math.round((valor - inteiros) * 100);
+  const totalCentavos = Math.round((valor || 0) * 100);
+  const inteiros = Math.floor(totalCentavos / 100);
+  const centavos = totalCentavos % 100;
 
   const unidades = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
   const dezenas1 = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
@@ -206,13 +228,38 @@ export function valorPorExtenso(valor: number): string {
     return partes.join(' e ');
   }
 
-  if (inteiros === 0) return 'zero reais';
-  const extenso = converterGrupo(inteiros);
-  const reais = inteiros === 1 ? 'real' : 'reais';
+  function converterInteiro(n: number): string {
+    if (n === 0) return 'zero';
+    const grupos: { valor: number; sing: string; plural: string }[] = [
+      { valor: 1_000_000, sing: 'um milhão', plural: 'milhões' },
+      { valor: 1_000, sing: 'mil', plural: 'mil' },
+    ];
+    const partes: string[] = [];
+    let resto = n;
+    for (const g of grupos) {
+      const q = Math.floor(resto / g.valor);
+      if (q > 0) {
+        partes.push(q === 1 ? g.sing : `${converterGrupo(q)} ${g.plural}`);
+        resto %= g.valor;
+      }
+    }
+    if (resto > 0) partes.push(converterGrupo(resto));
+    // Regra do "e": "mil e quinhentos", "mil e vinte", mas "mil duzentos e trinta"
+    if (partes.length > 1 && (resto < 100 || resto % 100 === 0)) {
+      const ultimo = partes.pop() as string;
+      return `${partes.join(' ')} e ${ultimo}`;
+    }
+    return partes.join(' ');
+  }
+
+  if (inteiros === 0 && centavos === 0) return 'zero reais';
+  const extenso = converterInteiro(inteiros);
+  const reais = inteiros === 1 ? 'real' : (inteiros % 1_000_000 === 0 ? 'de reais' : 'reais');
 
   if (centavos > 0) {
     const centExt = converterGrupo(centavos);
     const centStr = centavos === 1 ? 'centavo' : 'centavos';
+    if (inteiros === 0) return `${centExt} ${centStr}`;
     return `${extenso} ${reais} e ${centExt} ${centStr}`;
   }
 

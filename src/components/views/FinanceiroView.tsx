@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { Mensalidade, Student, FormaPagamento } from '@/types';
-import { formatarMoeda, formatarDataBR, linkWhatsApp, gerarMensagemCobrancaAmigavel, mesesAno, normalizarTexto } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, linkWhatsApp, gerarMensagemCobrancaAmigavel, mesesAno, normalizarTexto, dataLocalISO } from '@/utils/helpers';
 import * as XLSX from 'xlsx';
 import {
   DollarSign,
@@ -53,7 +53,7 @@ export const FinanceiroView: React.FC<FinanceiroViewProps> = ({
   const [mensalidadeToEstorno, setMensalidadeToEstorno] = useState<Mensalidade | null>(null);
 
   const listaMeses = mesesAno();
-  const hojeStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const hojeStr = useMemo(() => dataLocalISO(), []);
 
   // Helper para verificar atraso
   const isAtrasada = (m: Mensalidade) => {
