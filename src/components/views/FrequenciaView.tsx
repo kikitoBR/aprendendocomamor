@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { Turma, Student, StatusFrequencia, ChamadaFrequencia } from '@/types';
-import { formatarDataBR } from '@/utils/helpers';
+import { formatarDataBR, dataLocalISO } from '@/utils/helpers';
 import {
   CheckCircle2,
   XCircle,
@@ -32,7 +32,7 @@ export const FrequenciaView: React.FC<FrequenciaViewProps> = ({ onPrintDiario })
   const { turmas, students, frequencias, salvarChamada, currentRole } = useSchool();
 
   const [turmaSelecionadaId, setTurmaSelecionadaId] = useState<string>(turmas[0]?.id || 'jardim-1-tarde');
-  const [dataChamada, setDataChamada] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [dataChamada, setDataChamada] = useState<string>(dataLocalISO());
   const [registros, setRegistros] = useState<{ [alunoId: string]: StatusFrequencia }>({});
   const [observacoes, setObservacoes] = useState<{ [alunoId: string]: string }>({});
   const [conteudoMinistrado, setConteudoMinistrado] = useState('');
@@ -215,13 +215,13 @@ export const FrequenciaView: React.FC<FrequenciaViewProps> = ({ onPrintDiario })
   };
 
   const setHoje = () => {
-    setDataChamada(new Date().toISOString().slice(0, 10));
+    setDataChamada(dataLocalISO());
   };
 
   const setOntem = () => {
     const d = new Date();
     d.setDate(d.getDate() - 1);
-    setDataChamada(d.toISOString().slice(0, 10));
+    setDataChamada(dataLocalISO(d));
   };
 
   // Contadores do dia
@@ -229,7 +229,7 @@ export const FrequenciaView: React.FC<FrequenciaViewProps> = ({ onPrintDiario })
   const totalFaltas = Object.values(registros).filter((s) => s === 'Falta').length;
   const totalJustificadas = Object.values(registros).filter((s) => s === 'Justificada').length;
   const pctPresencaHoje = alunosDaTurma.length > 0 ? Math.round((totalPresentes / alunosDaTurma.length) * 100) : 100;
-  const hojeStr = new Date().toISOString().slice(0, 10);
+  const hojeStr = dataLocalISO();
   const isHoje = dataChamada === hojeStr;
 
   return (

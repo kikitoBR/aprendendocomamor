@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Mensalidade, Student, FormaPagamento } from '@/types';
-import { formatarMoeda, formatarDataBR } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, dataLocalISO } from '@/utils/helpers';
 import { X, CheckCircle, CreditCard, DollarSign } from 'lucide-react';
 
 interface ModalBaixaMensalidadeProps {
@@ -29,7 +29,7 @@ export const ModalBaixaMensalidade: React.FC<ModalBaixaMensalidadeProps> = ({
   onConfirm,
 }) => {
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('PIX');
-  const [dataPagamento, setDataPagamento] = useState(new Date().toISOString().slice(0, 10));
+  const [dataPagamento, setDataPagamento] = useState(dataLocalISO());
   const [desconto, setDesconto] = useState<string | number>(mensalidade?.desconto ? String(mensalidade.desconto) : '');
   const [acrescimo, setAcrescimo] = useState<string | number>(mensalidade?.acrescimo ? String(mensalidade.acrescimo) : '');
   const [pagoPor, setPagoPor] = useState(student?.responsaveis?.mae?.nome || student?.responsaveis?.pai?.nome || '');

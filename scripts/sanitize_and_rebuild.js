@@ -29,11 +29,11 @@ const MESES = [
 
 async function sanitizeAndRebuild() {
   const connection = await mysql.createConnection({
-    host: 'srv1194.hstgr.io',
-    port: 3306,
-    user: 'u825658242_escola',
-    password: process.env.DB_PASSWORD || '44434241Mm.',
-    database: 'u825658242_escola',
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
   });
 
   console.log('🚀 Extraindo os 63 alunos reais das planilhas oficiais...');

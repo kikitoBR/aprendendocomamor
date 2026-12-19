@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { EventoEscolar, ParticipanteEvento, FormaPagamento } from '@/types';
-import { formatarMoeda } from '@/utils/helpers';
+import { formatarMoeda, dataLocalISO } from '@/utils/helpers';
 import { X, DollarSign, Check, CreditCard, Calendar, FileText } from 'lucide-react';
 
 interface ModalBaixaEventoProps {
@@ -25,7 +25,7 @@ export const ModalBaixaEvento: React.FC<ModalBaixaEventoProps> = ({
   onConfirm,
 }) => {
   const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('PIX');
-  const [dataPagamento, setDataPagamento] = useState(new Date().toISOString().slice(0, 10));
+  const [dataPagamento, setDataPagamento] = useState(dataLocalISO());
   const [observacoes, setObservacoes] = useState('');
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export const ModalBaixaEvento: React.FC<ModalBaixaEventoProps> = ({
     } else {
       setFormaPagamento('PIX');
     }
-    setDataPagamento(new Date().toISOString().slice(0, 10));
+    setDataPagamento(dataLocalISO());
     setObservacoes(participante?.observacoesPagamento || '');
   }, [participante, isOpen]);
 

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { garantirTabelaBoletins } from '@/lib/boletins';
+import { garantirColunaFamilia } from '@/lib/familias';
 import { Student } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -7,10 +9,11 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   try {
     const student: Student = await req.json();
+    await garantirColunaFamilia();
 
     await query(
-      `INSERT INTO alunos (id, matricula, nome, fotoUrl, dataNascimento, idadeCalculada, sexo, nacionalidade, certidaoNascimento, identidade, cpf, turmaId, turmaNome, turno, horario, anoLetivo, status, responsaveis, endereco, saudeERotina, renovacoes, valorMensalidadePadrao, diaVencimentoPadrao, descontoPadrao, createdAt, updatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO alunos (id, matricula, nome, fotoUrl, dataNascimento, idadeCalculada, sexo, nacionalidade, certidaoNascimento, identidade, cpf, turmaId, turmaNome, turno, horario, anoLetivo, status, responsaveis, endereco, saudeERotina, renovacoes, valorMensalidadePadrao, diaVencimentoPadrao, descontoPadrao, familiaId, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          matricula=VALUES(matricula),
          nome=VALUES(nome),
@@ -35,6 +38,7 @@ export async function POST(req: Request) {
          valorMensalidadePadrao=VALUES(valorMensalidadePadrao),
          diaVencimentoPadrao=VALUES(diaVencimentoPadrao),
          descontoPadrao=VALUES(descontoPadrao),
+         familiaId=VALUES(familiaId),
          updatedAt=VALUES(updatedAt)`,
       [
         student.id,
@@ -61,6 +65,7 @@ export async function POST(req: Request) {
         student.valorMensalidadePadrao || 0,
         student.diaVencimentoPadrao || 10,
         student.descontoPadrao || 0,
+        student.familiaId || null,
         student.createdAt || new Date().toISOString(),
         student.updatedAt || new Date().toISOString(),
       ]
@@ -83,6 +88,8 @@ export async function DELETE(req: Request) {
     }
 
     await query('DELETE FROM mensalidades WHERE alunoId = ?', [id]);
+    await garantirTabelaBoletins();
+    await query('DELETE FROM boletins WHERE alunoId = ?', [id]);
     await query('DELETE FROM alunos WHERE id = ?', [id]);
 
     return NextResponse.json({ success: true, id });

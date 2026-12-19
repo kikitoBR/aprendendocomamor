@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Mensalidade, Student, EscolaConfig } from '@/types';
-import { formatarMoeda, formatarDataBR, valorPorExtenso, linkWhatsApp, gerarMensagemRecibo } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, valorPorExtenso, linkWhatsApp, gerarMensagemRecibo, dataLocalISO } from '@/utils/helpers';
 import { Logo } from '@/components/Logo';
 import { Printer, MessageCircle, X } from 'lucide-react';
 
@@ -47,7 +47,7 @@ export const ReciboOficialPrint: React.FC<ReciboOficialPrintProps> = ({
         <div className="text-right">
           <span className="text-[9px] font-bold uppercase text-slate-400 block">Recibo de Pagamento</span>
           <span className="font-mono font-black text-xs sm:text-sm text-emerald-600 block">{mensalidade.numeroRecibo || 'REC-2026-OFICIAL'}</span>
-          <span className="text-[9.5px] text-slate-500">Data: {formatarDataBR(mensalidade.dataPagamento || new Date().toISOString().slice(0, 10))}</span>
+          <span className="text-[9.5px] text-slate-500">Data: {formatarDataBR(mensalidade.dataPagamento || dataLocalISO())}</span>
         </div>
       </div>
 
@@ -85,7 +85,7 @@ export const ReciboOficialPrint: React.FC<ReciboOficialPrintProps> = ({
       {/* Linha de Assinatura */}
       <div className="flex items-end justify-between pt-2 border-t border-dashed border-slate-300 text-xs">
         <div className="text-[9.5px] text-slate-500">
-          <p>Campos dos Goytacazes/RJ, {formatarDataBR(mensalidade.dataPagamento || new Date().toISOString().slice(0, 10))}</p>
+          <p>Campos dos Goytacazes/RJ, {formatarDataBR(mensalidade.dataPagamento || dataLocalISO())}</p>
           <p>Contato: {config.telefonePrincipal}</p>
         </div>
 

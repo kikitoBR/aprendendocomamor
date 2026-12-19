@@ -6,11 +6,11 @@ async function runMigration() {
   console.log('🔄 Iniciando migração e estruturação do banco de dados MySQL...');
 
   const connection = await mysql.createConnection({
-    host: process.env.DB_HOST || 'srv1194.hstgr.io',
+    host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || 'u825658242_escola',
-    password: process.env.DB_PASSWORD || '44434241Mm.',
-    database: process.env.DB_NAME || 'u825658242_escola',
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
     waitForConnections: true,
   });
 
@@ -154,6 +154,24 @@ async function runMigration() {
       registradoPor VARCHAR(100),
       createdAt VARCHAR(50),
       INDEX idx_turma_data (turmaId, data)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `);
+
+  await connection.query(`
+    CREATE TABLE IF NOT EXISTS boletins (
+      id VARCHAR(128) PRIMARY KEY,
+      alunoId VARCHAR(64) NOT NULL,
+      alunoNome VARCHAR(255),
+      turmaId VARCHAR(64),
+      turmaNome VARCHAR(100),
+      anoLetivo VARCHAR(10) NOT NULL,
+      notas LONGTEXT NOT NULL,
+      mediaMinimaAprovacao DECIMAL(4,2) DEFAULT 6.00,
+      observacoesGerais LONGTEXT,
+      atualizadoPor VARCHAR(100),
+      updatedAt VARCHAR(50),
+      UNIQUE KEY uq_aluno_ano (alunoId, anoLetivo),
+      INDEX idx_turma (turmaId)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 

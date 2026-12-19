@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useSchool } from '@/context/SchoolContext';
-import { formatarMoeda, formatarDataBR, linkWhatsApp } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, linkWhatsApp, dataLocalISO, parseDataLocal } from '@/utils/helpers';
 import {
   Users,
   DollarSign,
@@ -127,7 +127,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Aniversariantes do Mês
   const aniversariantesDoMes = students.filter((s) => {
     if (!s.dataNascimento) return false;
-    const mesNasc = new Date(s.dataNascimento).getMonth() + 1;
+    const mesNasc = parseDataLocal(s.dataNascimento).getMonth() + 1;
     return mesNasc === mesAtualIndex;
   });
 
@@ -153,7 +153,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       turmasIds: novoAvisoTurmas,
       turmasNomes,
       turmaNome: turmasNomes.join(', '),
-      data: new Date().toISOString().slice(0, 10),
+      data: dataLocalISO(),
       autor: currentRole === 'diretoria' ? 'Diretoria' : currentRole === 'secretaria' ? 'Secretaria' : 'Professor(a)',
       fixado: false,
       fotoUrl: novoAvisoFoto || undefined,
@@ -469,7 +469,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                 {aniversariantesDoMes.map((aluno) => {
                   const dataNascFmt = aluno.dataNascimento
-                    ? new Date(aluno.dataNascimento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                    ? parseDataLocal(aluno.dataNascimento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
                     : '--/--';
                   return (
                     <div
@@ -873,7 +873,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="space-y-2.5">
               {turmas.map((t) => {
-                const hojeStr = new Date().toISOString().slice(0, 10);
+                const hojeStr = dataLocalISO();
                 const chamadaHojeTurma = frequencias.find((f) => f.turmaId === t.id && f.data === hojeStr);
                 const temDiario = Boolean(chamadaHojeTurma?.conteudoMinistrado);
                 const qtdFotos = chamadaHojeTurma?.fotosAtividades?.length || 0;
@@ -1048,7 +1048,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {aniversariantesDoMes.map((aluno) => {
                   const dataNascFmt = aluno.dataNascimento
-                    ? new Date(aluno.dataNascimento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+                    ? parseDataLocal(aluno.dataNascimento).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
                     : '--/--';
                   const telMae = aluno.responsaveis?.mae?.telefone || aluno.responsaveis?.numeroEmergencia;
                   const linkZap = telMae

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Student, Mensalidade, EscolaConfig } from '@/types';
-import { formatarMoeda, formatarDataBR } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, rotuloParcela, ehMatricula } from '@/utils/helpers';
 import { Logo } from '@/components/Logo';
 import { Printer, X } from 'lucide-react';
 
@@ -82,7 +82,7 @@ export const CarneMensalidadesPrint: React.FC<CarneMensalidadesPrintProps> = ({
 
         {/* Grade de Canhotos (3 por página A4) */}
         <div className="space-y-4">
-          {mensalidadesAluno.map((m, idx) => (
+          {mensalidadesAluno.map((m) => (
             <div
               key={m.id}
               className="border-2 border-slate-700 rounded-xl p-4 bg-white break-inside-avoid shadow-sm"
@@ -98,7 +98,7 @@ export const CarneMensalidadesPrint: React.FC<CarneMensalidadesPrintProps> = ({
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded uppercase">
-                    Parcela {String(idx + 1).padStart(2, '0')} / 12
+                    {ehMatricula(m) ? rotuloParcela(m, mensalidadesAluno) : `Parcela ${rotuloParcela(m, mensalidadesAluno)}`}
                   </span>
                   <span className="text-xs font-bold text-slate-800 block mt-0.5">{m.mesReferencia}</span>
                 </div>

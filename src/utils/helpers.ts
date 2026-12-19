@@ -1,8 +1,29 @@
 import { Student, Mensalidade, EscolaConfig, Aviso } from '@/types';
 
+/**
+ * Data de hoje (ou da data informada) no formato YYYY-MM-DD usando o fuso local.
+ * Evita o bug de `toISOString()`, que usa UTC e no Brasil vira o dia seguinte após as 21h.
+ */
+export function dataLocalISO(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dia}`;
+}
+
+/**
+ * Converte 'YYYY-MM-DD' em Date no fuso local (new Date('YYYY-MM-DD') interpreta como UTC
+ * e no Brasil recua um dia, ex.: 01/06 vira 31/05).
+ */
+export function parseDataLocal(data: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(data);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return new Date(data);
+}
+
 export function calcularIdade(dataNascimento: string): string {
   if (!dataNascimento) return '';
-  const nasc = new Date(dataNascimento);
+  const nasc = parseDataLocal(dataNascimento);
   if (isNaN(nasc.getTime())) return '';
 
   const hoje = new Date();
@@ -78,27 +99,91 @@ export function mesesAno(): { index: number; nome: string }[] {
   ];
 }
 
+/** Valores padrão das taxas (podem ser alterados em Configurações). */
+export const VALOR_MATRICULA_PADRAO = 395.5; // aluno novo
+export const VALOR_REMATRICULA_PADRAO = 276.5; // aluno que renova para o ano seguinte
+
+export const valorMatriculaVigente = (config: Pick<EscolaConfig, 'valorMatricula'>) =>
+  config.valorMatricula && config.valorMatricula > 0 ? config.valorMatricula : VALOR_MATRICULA_PADRAO;
+export const valorRematriculaVigente = (config: Pick<EscolaConfig, 'valorRematricula'>) =>
+  config.valorRematricula && config.valorRematricula > 0 ? config.valorRematricula : VALOR_REMATRICULA_PADRAO;
+
+/** A cobrança é a taxa de matrícula ou rematrícula (e não uma mensalidade)? */
+export function ehMatricula(m: Pick<Mensalidade, 'id' | 'mesReferencia'>): boolean {
+  return m.id.startsWith('matricula-') || /^(re)?matr[íi]cula/i.test(m.mesReferencia || '');
+}
+
+export const ehRematricula = (m: Pick<Mensalidade, 'id' | 'mesReferencia'>) =>
+  ehMatricula(m) && /^rematr[íi]cula/i.test(m.mesReferencia || '');
+
+/**
+ * Rótulo da parcela: "Matrícula" ou "03/11" (posição entre as mensalidades do aluno naquele ano).
+ * `todas` são as cobranças do aluno (para contar o total do ano).
+ */
+export function rotuloParcela(m: Mensalidade, todas: Mensalidade[]): string {
+  if (ehMatricula(m)) return ehRematricula(m) ? 'Rematrícula' : 'Matrícula';
+  const doAno = todas.filter((x) => x.alunoId === m.alunoId && x.ano === m.ano && !ehMatricula(x));
+  const total = doAno.length || 1;
+  return `${String(m.numeroParcela).padStart(2, '0')}/${String(total).padStart(2, '0')}`;
+}
+
+/** Mês em que começam as mensalidades (janeiro é só matrícula). */
+export const MES_INICIO_MENSALIDADES = 2;
+
+/**
+ * Primeiro mês de mensalidade para quem se matricula hoje no ano letivo `ano`:
+ * no ano corrente começa no mês da matrícula (nunca antes de fevereiro); em ano futuro, fevereiro.
+ */
+export function mesInicioParaMatricula(ano: number, hoje: Date = new Date()): number {
+  if (ano !== hoje.getFullYear()) return MES_INICIO_MENSALIDADES;
+  return Math.max(MES_INICIO_MENSALIDADES, hoje.getMonth() + 1);
+}
+
+/**
+ * Cobranças do ano letivo de um aluno:
+ *  - Taxa de MATRÍCULA (valor `valorMatricula`; se 0/vazio, usa o valor da mensalidade do aluno), vencendo em janeiro
+ *    ou na data da matrícula, se janeiro já passou
+ *  - Mensalidades de `mesInicio` (padrão: fevereiro) até dezembro
+ */
 export function gerarMensalidadesParaAluno(
   aluno: Student,
   ano: number = 2026,
-  diaVencimento: number = 10
+  diaVencimento: number = 10,
+  valorMatricula?: number,
+  mesInicio: number = MES_INICIO_MENSALIDADES,
+  tipoTaxa: 'Matrícula' | 'Rematrícula' = 'Matrícula'
 ): Mensalidade[] {
-  const listaMeses = mesesAno();
   const valorPadrao = aluno.valorMensalidadePadrao || 500;
   const desconto = aluno.descontoPadrao || 0;
   const valorFinal = Math.max(0, valorPadrao - desconto);
+  const diaStr = String(diaVencimento).padStart(2, '0');
 
-  return listaMeses.map((m, idx) => {
-    const mesStr = String(m.index).padStart(2, '0');
-    const diaStr = String(diaVencimento).padStart(2, '0');
-    const dataVencimento = `${ano}-${mesStr}-${diaStr}`;
-    const id = `mensalidade-${aluno.id}-${ano}-${m.index}`;
+  // Matrícula vence em janeiro; se janeiro já passou (matrícula no meio do ano), vence hoje
+  const vencJaneiro = `${ano}-01-${diaStr}`;
+  const hoje = dataLocalISO();
+  const valorTaxa = valorMatricula && valorMatricula > 0 ? valorMatricula : valorPadrao;
+  const matricula: Mensalidade = {
+    id: `matricula-${aluno.id}-${ano}`,
+    alunoId: aluno.id,
+    alunoNome: aluno.nome,
+    turmaNome: aluno.turmaNome,
+    mesReferencia: `${tipoTaxa} / ${ano}`,
+    mesIndex: 1,
+    ano,
+    numeroParcela: 0,
+    valorOriginal: valorTaxa,
+    desconto: 0,
+    acrescimo: 0,
+    valorFinal: valorTaxa,
+    dataVencimento: hoje > vencJaneiro && hoje.slice(0, 4) === String(ano) ? hoje : vencJaneiro,
+    status: 'Pendente',
+    observacoes: '',
+  };
 
-    // Para o mês 1 (Janeiro) ou 2 (Fevereiro), simular status pago para demonstração inicial se for o aluno demo
-    const isDemoPago = (aluno.id === 'aluno-maria-julia' || aluno.id === 'aluno-sophia-valente') && m.index === 1;
-
-    return {
-      id,
+  const mensalidades: Mensalidade[] = mesesAno()
+    .filter((m) => m.index >= Math.max(MES_INICIO_MENSALIDADES, mesInicio))
+    .map((m, idx) => ({
+      id: `mensalidade-${aluno.id}-${ano}-${m.index}`,
       alunoId: aluno.id,
       alunoNome: aluno.nome,
       turmaNome: aluno.turmaNome,
@@ -110,15 +195,12 @@ export function gerarMensalidadesParaAluno(
       desconto,
       acrescimo: 0,
       valorFinal,
-      dataVencimento,
-      dataPagamento: isDemoPago ? `${ano}-01-08` : undefined,
-      status: isDemoPago ? 'Pago' : 'Pendente',
-      formaPagamento: isDemoPago ? 'PIX' : undefined,
-      numeroRecibo: isDemoPago ? `REC-${ano}-00${idx + 1}` : undefined,
-      pagoPor: isDemoPago ? aluno.responsaveis.mae.nome : undefined,
+      dataVencimento: `${ano}-${String(m.index).padStart(2, '0')}-${diaStr}`,
+      status: 'Pendente',
       observacoes: '',
-    };
-  });
+    }));
+
+  return [matricula, ...mensalidades];
 }
 
 export function gerarNumeroRecibo(sequencial: number = 1, ano: number = 2026): string {
@@ -181,8 +263,9 @@ export function gerarMensagemRecibo(
 
 export function valorPorExtenso(valor: number): string {
   // Conversor simplificado de moeda para recibos oficiais
-  const inteiros = Math.floor(valor);
-  const centavos = Math.round((valor - inteiros) * 100);
+  const totalCentavos = Math.round((valor || 0) * 100);
+  const inteiros = Math.floor(totalCentavos / 100);
+  const centavos = totalCentavos % 100;
 
   const unidades = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
   const dezenas1 = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
@@ -206,13 +289,38 @@ export function valorPorExtenso(valor: number): string {
     return partes.join(' e ');
   }
 
-  if (inteiros === 0) return 'zero reais';
-  const extenso = converterGrupo(inteiros);
-  const reais = inteiros === 1 ? 'real' : 'reais';
+  function converterInteiro(n: number): string {
+    if (n === 0) return 'zero';
+    const grupos: { valor: number; sing: string; plural: string }[] = [
+      { valor: 1_000_000, sing: 'um milhão', plural: 'milhões' },
+      { valor: 1_000, sing: 'mil', plural: 'mil' },
+    ];
+    const partes: string[] = [];
+    let resto = n;
+    for (const g of grupos) {
+      const q = Math.floor(resto / g.valor);
+      if (q > 0) {
+        partes.push(q === 1 ? g.sing : `${converterGrupo(q)} ${g.plural}`);
+        resto %= g.valor;
+      }
+    }
+    if (resto > 0) partes.push(converterGrupo(resto));
+    // Regra do "e": "mil e quinhentos", "mil e vinte", mas "mil duzentos e trinta"
+    if (partes.length > 1 && (resto < 100 || resto % 100 === 0)) {
+      const ultimo = partes.pop() as string;
+      return `${partes.join(' ')} e ${ultimo}`;
+    }
+    return partes.join(' ');
+  }
+
+  if (inteiros === 0 && centavos === 0) return 'zero reais';
+  const extenso = converterInteiro(inteiros);
+  const reais = inteiros === 1 ? 'real' : (inteiros % 1_000_000 === 0 ? 'de reais' : 'reais');
 
   if (centavos > 0) {
     const centExt = converterGrupo(centavos);
     const centStr = centavos === 1 ? 'centavo' : 'centavos';
+    if (inteiros === 0) return `${centExt} ${centStr}`;
     return `${extenso} ${reais} e ${centExt} ${centStr}`;
   }
 

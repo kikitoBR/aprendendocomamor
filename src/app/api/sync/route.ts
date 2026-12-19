@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { listarBoletins } from '@/lib/boletins';
+import { garantirColunaFamilia } from '@/lib/familias';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +30,8 @@ export async function GET() {
       anoLetivoAtivo: rawConfig.anoLetivoAtivo || '2026',
       diaVencimentoPadrao: Number(rawConfig.diaVencimentoPadrao) || 10,
       metaFaturamentoMensal: Number(rawConfig.metaFaturamentoMensal) || 24650.0,
+      valorMatricula: Number(rawConfig.valorMatricula) || 0,
+      valorRematricula: Number(rawConfig.valorRematricula) || 0,
     };
 
     // 2. Turmas
@@ -47,7 +51,12 @@ export async function GET() {
       ativa: Boolean(t.ativa),
     }));
 
-    // 3. Alunos
+    // 3. Alunos (garante a coluna familiaId; se falhar, segue sem vínculo de família)
+    try {
+      await garantirColunaFamilia();
+    } catch (err) {
+      console.error('Erro ao garantir coluna familiaId:', err);
+    }
     const alunoRows = await query<any[]>('SELECT * FROM alunos ORDER BY nome ASC');
     const students = alunoRows.map((s) => ({
       id: s.id,
@@ -74,6 +83,7 @@ export async function GET() {
       valorMensalidadePadrao: Number(s.valorMensalidadePadrao) || 0,
       diaVencimentoPadrao: Number(s.diaVencimentoPadrao) || 10,
       descontoPadrao: Number(s.descontoPadrao) || 0,
+      familiaId: s.familiaId || undefined,
       createdAt: s.createdAt || '',
       updatedAt: s.updatedAt || '',
     }));
@@ -175,6 +185,14 @@ export async function GET() {
       };
     });
 
+    // 8. Boletins (notas). Falha aqui não derruba o restante da sincronização.
+    let boletins: Awaited<ReturnType<typeof listarBoletins>> | null = null;
+    try {
+      boletins = await listarBoletins();
+    } catch (err) {
+      console.error('Erro ao carregar boletins no /api/sync:', err);
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -185,6 +203,7 @@ export async function GET() {
         despesas,
         frequencias,
         avisos,
+        boletins,
       },
     });
   } catch (error: any) {
