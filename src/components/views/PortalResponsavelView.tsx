@@ -2,8 +2,9 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSchool } from '@/context/SchoolContext';
+import { FichaSaudeEditavel } from '@/components/portal/FichaSaudeEditavel';
 import { Student, Mensalidade, Turma, ChamadaFrequencia, BoletimAluno, DISCIPLINAS_FUNDAMENTAL_PADRAO } from '@/types';
-import { formatarMoeda, formatarDataBR, linkWhatsApp, mesesAno, dataLocalISO } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, linkWhatsApp, mesesAno, dataLocalISO, rotuloParcela, ehMatricula } from '@/utils/helpers';
 import {
   Heart,
   Calendar,
@@ -17,7 +18,6 @@ import {
   AlertCircle,
   Clock,
   User,
-  ShieldCheck,
   BookOpen,
   Copy,
   Check,
@@ -130,6 +130,48 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
   // Aluno Selecionado
   const currentStudent = students.find((s) => s.id === parentStudentId) || students[0];
   const turmaDoAluno = turmas.find((t) => t.id === currentStudent?.turmaId) || turmas[0];
+  const anoAtivo = Number(config.anoLetivoAtivo) || new Date().getFullYear();
+
+  // Famílias: alunos com o mesmo familiaId são irmãos; aluno sem família forma uma família sozinho.
+  // (Enquanto não há login, a família é escolhida no seletor do topo — modo de teste.)
+  const familias = useMemo(() => {
+    const grupos = new Map<string, Student[]>();
+    for (const s of students) {
+      const chave = s.familiaId || `solo-${s.id}`;
+      grupos.set(chave, [...(grupos.get(chave) || []), s]);
+    }
+    return [...grupos.entries()]
+      .map(([chave, filhos]) => ({ chave, filhos: [...filhos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) }))
+      .sort((a, b) => b.filhos.length - a.filhos.length || a.filhos[0].nome.localeCompare(b.filhos[0].nome, 'pt-BR'));
+  }, [students]);
+
+  const chaveFamiliaAtual = currentStudent ? currentStudent.familiaId || `solo-${currentStudent.id}` : '';
+  const filhosDaFamilia = familias.find((f) => f.chave === chaveFamiliaAtual)?.filhos || (currentStudent ? [currentStudent] : []);
+  const rotuloFamilia = (filhos: Student[]) => {
+    const primeiros = filhos.map((f) => f.nome.split(' ')[0]);
+    const nomes = primeiros.length > 1 ? `${primeiros.slice(0, -1).join(', ')} e ${primeiros[primeiros.length - 1]}` : filhos[0]?.nome;
+    const mae = filhos[0]?.responsaveis?.mae?.nome?.split(' ')[0];
+    return `${filhos.length > 1 ? `👨‍👩‍👧 ${nomes}` : nomes}${mae ? ` — mãe: ${mae}` : ''}`;
+  };
+
+  // Resumo financeiro da família (todos os filhos)
+  const resumoFamilia = useMemo(() => {
+    const hoje = dataLocalISO();
+    return filhosDaFamilia.map((filho) => {
+      const abertas = mensalidades.filter(
+        (m) => m.alunoId === filho.id && m.ano === anoAtivo && m.status !== 'Pago' && m.status !== 'Cancelado'
+      );
+      const vencidas = abertas.filter((m) => m.dataVencimento && m.dataVencimento < hoje);
+      return {
+        filho,
+        totalAberto: abertas.reduce((acc, m) => acc + (m.valorFinal || 0), 0),
+        totalVencido: vencidas.reduce((acc, m) => acc + (m.valorFinal || 0), 0),
+        qtdVencidas: vencidas.length,
+      };
+    });
+  }, [filhosDaFamilia, mensalidades, anoAtivo]);
+  const totalVencidoFamilia = resumoFamilia.reduce((acc, r) => acc + r.totalVencido, 0);
+  const totalAbertoFamilia = resumoFamilia.reduce((acc, r) => acc + r.totalAberto, 0);
 
   // Eventos do Aluno
   const eventosDoAluno = eventos.filter((ev) => {
@@ -147,7 +189,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
   // Mensalidades do Aluno
   const mensalidadesDoAluno = currentStudent
     ? mensalidades
-        .filter((m) => m.alunoId === currentStudent.id && m.ano === 2026)
+        .filter((m) => m.alunoId === currentStudent.id && m.ano === anoAtivo)
         .sort((a, b) => a.mesIndex - b.mesIndex)
     : [];
 
@@ -274,28 +316,82 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
             </p>
           </div>
 
-          {/* Seletor de Aluno / Irmãos */}
-          <div className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl shrink-0 flex flex-col gap-1.5 min-w-[240px]">
+          {/* Seletor de Família (modo de teste até existir login de responsável) */}
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 p-3 rounded-2xl shrink-0 flex flex-col gap-1.5 min-w-[260px] max-w-full">
             <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200">
-              Visualizando Filho(a):
+              Família (teste — será definida pelo login):
             </span>
             <select
-              value={currentStudent.id}
+              value={chaveFamiliaAtual}
               onChange={(e) => {
-                setParentStudentId(e.target.value);
-                notify(`Visualizando dados de ${students.find((s) => s.id === e.target.value)?.nome}`, 'info');
+                const fam = familias.find((f) => f.chave === e.target.value);
+                if (!fam) return;
+                setParentStudentId(fam.filhos[0].id);
+                notify(`Visualizando a família de ${fam.filhos.map((f) => f.nome.split(' ')[0]).join(', ')}`, 'info');
               }}
               className="w-full bg-white text-slate-900 font-extrabold text-xs px-3 py-2 rounded-xl border border-transparent shadow-sm focus:ring-2 focus:ring-purple-400 cursor-pointer"
             >
-              {students.map((aluno) => (
-                <option key={aluno.id} value={aluno.id}>
-                  {aluno.nome} ({aluno.turmaNome})
+              {familias.map((fam) => (
+                <option key={fam.chave} value={fam.chave}>
+                  {rotuloFamilia(fam.filhos)}
                 </option>
               ))}
             </select>
           </div>
         </div>
+
+        {/* Filhos da família */}
+        {filhosDaFamilia.length > 1 && (
+          <div className="relative z-10 mt-5 flex flex-wrap gap-2">
+            {filhosDaFamilia.map((filho) => {
+              const ativo = filho.id === currentStudent.id;
+              return (
+                <button
+                  key={filho.id}
+                  type="button"
+                  onClick={() => setParentStudentId(filho.id)}
+                  className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-black transition ${
+                    ativo ? 'bg-white text-purple-800 shadow-lg' : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  <Baby className="w-4 h-4" />
+                  <span>{filho.nome.split(' ').slice(0, 2).join(' ')}</span>
+                  <span className={`text-[10px] font-bold ${ativo ? 'text-purple-500' : 'text-purple-200'}`}>{filho.turmaNome}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
+
+      {/* Resumo financeiro da família (quando há mais de um filho) */}
+      {filhosDaFamilia.length > 1 && (
+        <div className={`rounded-3xl p-5 border shadow-sm ${totalVencidoFamilia > 0 ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200'}`}>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-600">Resumo da família • {filhosDaFamilia.length} filhos • {anoAtivo}</p>
+              <p className={`text-sm font-black ${totalVencidoFamilia > 0 ? 'text-rose-800' : 'text-emerald-800'}`}>
+                {totalVencidoFamilia > 0
+                  ? `${formatarMoeda(totalVencidoFamilia)} em mensalidades vencidas`
+                  : 'Nenhuma mensalidade vencida 🎉'}
+              </p>
+              <p className="text-[11px] text-slate-600">Total em aberto no ano (incluindo a vencer): {formatarMoeda(totalAbertoFamilia)}</p>
+            </div>
+            <ul className="flex flex-wrap gap-2">
+              {resumoFamilia.map((r) => (
+                <li key={r.filho.id} className="rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-[11px]">
+                  <strong className="text-slate-900">{r.filho.nome.split(' ')[0]}</strong>{' '}
+                  {r.qtdVencidas > 0 ? (
+                    <span className="text-rose-700 font-bold">{r.qtdVencidas} vencida(s) • {formatarMoeda(r.totalVencido)}</span>
+                  ) : (
+                    <span className="text-emerald-700 font-bold">em dia</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
       {/* Card Principal de Perfil do Filho(a) */}
       <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-100 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
@@ -1025,44 +1121,8 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
       {/* ABA 1: FICHA & SAÚDE */}
       {activeSubTab === 'geral' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Dados Médicos e Cuidados */}
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-100 shadow-sm space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-              <ShieldCheck className="w-5 h-5 text-rose-500" />
-              <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">
-                Saúde, Alergias & Rotina de Cuidados
-              </h3>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-1">
-                <span className="font-bold text-amber-900 block uppercase text-[10px]">Alergias e Restrições:</span>
-                <p className="text-slate-800 font-semibold">
-                  {currentStudent.saudeERotina?.alergias || 'Nenhuma alergia relatada'}
-                </p>
-                <p className="text-slate-600 text-[11px]">
-                  <strong>Alimentação:</strong> {currentStudent.saudeERotina?.restricoesAlimentares || 'Sem restrição alimentar'}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                <span className="font-bold text-slate-700 block uppercase text-[10px]">Pessoas Autorizadas na Portaria:</span>
-                <p className="text-slate-900 font-semibold">
-                  {currentStudent.saudeERotina?.pessoasAutorizadasBusca || currentStudent.responsaveis?.mae?.nome || 'Apenas os pais/responsáveis legais'}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                <span className="font-bold text-slate-700 block uppercase text-[10px]">Contatos de Emergência:</span>
-                <p className="text-rose-700 font-bold">
-                  🚨 {currentStudent.responsaveis?.numeroEmergencia || currentStudent.responsaveis?.mae?.telefone || 'Telefone da mãe'}
-                </p>
-                {currentStudent.responsaveis?.numeroReserva && (
-                  <p className="text-slate-600">Reserva: {currentStudent.responsaveis.numeroReserva}</p>
-                )}
-              </div>
-            </div>
-          </div>
+          {/* Ficha de Saúde (editável pelos responsáveis) */}
+          <FichaSaudeEditavel key={currentStudent.id} student={currentStudent} />
 
           {/* Dados dos Responsáveis & Endereço */}
           <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-100 shadow-sm space-y-4">
@@ -1459,7 +1519,7 @@ export const PortalResponsavelView: React.FC<PortalResponsavelViewProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-bold text-slate-400 uppercase font-mono">
-                          Parcela {m.numeroParcela}/12
+                          {ehMatricula(m) ? `Taxa de ${rotuloParcela(m, mensalidadesDoAluno).toLowerCase()}` : `Parcela ${rotuloParcela(m, mensalidadesDoAluno)}`}
                         </span>
                         <h4 className="font-extrabold text-sm text-slate-900">{m.mesReferencia}</h4>
                         <p className="text-[11px] text-slate-500">Vencimento: {formatarDataBR(m.dataVencimento)}</p>

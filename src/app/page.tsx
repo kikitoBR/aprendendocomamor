@@ -13,6 +13,8 @@ import { ConfiguracoesView } from '@/components/views/ConfiguracoesView';
 import { PortalResponsavelView } from '@/components/views/PortalResponsavelView';
 import { NotasBoletimView } from '@/components/views/NotasBoletimView';
 import { EventosView } from '@/components/views/EventosView';
+import { CalendarioComemorativoView } from '@/components/views/CalendarioComemorativoView';
+import { UniformesView } from '@/components/views/UniformesView';
 
 import { ModalNovoAluno } from '@/components/modals/ModalNovoAluno';
 import { ModalDetalhesAluno } from '@/components/modals/ModalDetalhesAluno';
@@ -53,7 +55,7 @@ function MainApp() {
       if (currentRole === 'responsavel') {
         setActiveTab('portal-pais');
       } else if (savedTab) {
-        if (currentRole === 'professor' && ['alunos', 'financeiro', 'despesas', 'turmas', 'configuracoes', 'portal-pais'].includes(savedTab)) {
+        if (currentRole === 'professor' && ['alunos', 'financeiro', 'uniformes', 'despesas', 'turmas', 'configuracoes', 'portal-pais'].includes(savedTab)) {
           setActiveTab('dashboard');
         } else if (currentRole === 'secretaria' && ['despesas', 'configuracoes', 'portal-pais'].includes(savedTab)) {
           setActiveTab('dashboard');
@@ -286,6 +288,12 @@ function MainApp() {
           />
         )}
 
+        {activeTab === 'uniformes' && ['diretoria', 'secretaria'].includes(currentRole) && <UniformesView />}
+
+        {activeTab === 'calendario' && ['diretoria', 'secretaria', 'professor'].includes(currentRole) && (
+          <CalendarioComemorativoView />
+        )}
+
         {currentRole !== 'responsavel' && activeTab === 'despesas' && currentRole === 'diretoria' && <DespesasView />}
 
         {currentRole !== 'responsavel' && activeTab === 'frequencia' && (
@@ -354,7 +362,7 @@ function MainApp() {
             <strong className="text-slate-900 font-bold">{studentToDelete?.nome}</strong> (Matrícula:{' '}
             <span className="font-mono">{studentToDelete?.matricula}</span>)?
             <div className="mt-3 p-3 bg-rose-50 rounded-xl border border-rose-200 text-rose-800 text-xs">
-              <strong>⚠️ Aviso Importante:</strong> Esta ação apagará definitivamente o cadastro do aluno, informações médicas de saúde e todas as 12 parcelas de mensalidades do ano letivo de 2026.
+              <strong>⚠️ Aviso Importante:</strong> Esta ação apagará definitivamente o cadastro do aluno, informações médicas de saúde e todas as cobranças (matrícula e mensalidades) do aluno.
             </div>
           </div>
         }

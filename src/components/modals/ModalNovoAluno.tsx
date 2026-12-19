@@ -229,15 +229,25 @@ export const ModalNovoAluno: React.FC<ModalNovoAlunoProps> = ({
         uf,
         cep,
       },
-      saudeERotina: {
-        alergias,
-        restricoesAlimentares,
-        medicamentosUsoContinuo: medicamentos,
-        observacoesMedicas,
-        pessoasAutorizadasBusca: pessoasAutorizadas,
-        autorizacaoImagem,
-        autorizacaoPasseios,
-      },
+      saudeERotina: (() => {
+        const saude = {
+          alergias,
+          restricoesAlimentares,
+          medicamentosUsoContinuo: medicamentos,
+          observacoesMedicas,
+          pessoasAutorizadasBusca: pessoasAutorizadas,
+          autorizacaoImagem,
+          autorizacaoPasseios,
+        };
+        const anterior = studentToEdit?.saudeERotina;
+        const mudou =
+          !anterior ||
+          (Object.keys(saude) as (keyof typeof saude)[]).some((k) => (anterior[k] ?? '') !== (saude[k] ?? ''));
+        // Mantém o rastro de quem atualizou a ficha por último (ex.: a família pelo portal)
+        return mudou
+          ? { ...saude, atualizadoPor: 'Escola (Secretaria/Direção)', atualizadoEm: new Date().toISOString() }
+          : { ...saude, atualizadoPor: anterior?.atualizadoPor, atualizadoEm: anterior?.atualizadoEm };
+      })(),
     };
 
     onSave(payload);

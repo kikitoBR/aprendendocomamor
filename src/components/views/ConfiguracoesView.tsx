@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { EscolaConfig } from '@/types';
+import { VALOR_MATRICULA_PADRAO, VALOR_REMATRICULA_PADRAO } from '@/utils/helpers';
 import {
   Settings,
   Save,
@@ -133,6 +134,35 @@ export const ConfiguracoesView: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, anoLetivoAtivo: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Valor da Matrícula – aluno novo (R$)</label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={formData.valorMatricula || ''}
+                placeholder={String(VALOR_MATRICULA_PADRAO).replace('.', ',')}
+                onChange={(e) => setFormData({ ...formData, valorMatricula: Number(e.target.value) || 0 })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Valor da Rematrícula (R$)</label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={formData.valorRematricula || ''}
+                placeholder={String(VALOR_REMATRICULA_PADRAO).replace('.', ',')}
+                onChange={(e) => setFormData({ ...formData, valorRematricula: Number(e.target.value) || 0 })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono"
+              />
+              <p className="text-[10px] text-slate-500 mt-1">
+                Sem mensalidade em janeiro (escola fechada). Mensalidades de fevereiro a dezembro. Campos vazios usam R$ 395,50 (matrícula) e R$ 276,50 (rematrícula).
+              </p>
             </div>
           </div>
         </div>

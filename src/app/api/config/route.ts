@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { garantirColunaValorMatricula } from '@/lib/familias';
 import { EscolaConfig } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -7,10 +8,11 @@ export const dynamic = 'force-dynamic';
 export async function PUT(req: Request) {
   try {
     const config: Partial<EscolaConfig> = await req.json();
+    await garantirColunaValorMatricula();
 
     await query(
-      `INSERT INTO escola_config (id, nome, razaoSocial, cnpj, resolucao, endereco, bairro, cidade, uf, cep, telefonePrincipal, telefoneSecundario, email, instagram, chavePix, bancoPix, titularPix, anoLetivoAtivo, diaVencimentoPadrao, metaFaturamentoMensal)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO escola_config (id, nome, razaoSocial, cnpj, resolucao, endereco, bairro, cidade, uf, cep, telefonePrincipal, telefoneSecundario, email, instagram, chavePix, bancoPix, titularPix, anoLetivoAtivo, diaVencimentoPadrao, metaFaturamentoMensal, valorMatricula, valorRematricula)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          nome=VALUES(nome),
          razaoSocial=VALUES(razaoSocial),
@@ -30,7 +32,9 @@ export async function PUT(req: Request) {
          titularPix=VALUES(titularPix),
          anoLetivoAtivo=VALUES(anoLetivoAtivo),
          diaVencimentoPadrao=VALUES(diaVencimentoPadrao),
-         metaFaturamentoMensal=VALUES(metaFaturamentoMensal)`,
+         metaFaturamentoMensal=VALUES(metaFaturamentoMensal),
+         valorMatricula=VALUES(valorMatricula),
+         valorRematricula=VALUES(valorRematricula)`,
       [
         config.nome || 'Escola Aprendendo com Amor',
         config.razaoSocial || 'Escola Aprendendo com Amor LTDA',
@@ -51,6 +55,8 @@ export async function PUT(req: Request) {
         config.anoLetivoAtivo || '2026',
         config.diaVencimentoPadrao || 10,
         config.metaFaturamentoMensal || 24650.0,
+        config.valorMatricula || null,
+        config.valorRematricula || null,
       ]
     );
 

@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import { Student, Mensalidade, EscolaConfig, FormaPagamento, BoletimAluno } from '@/types';
-import { formatarMoeda, formatarDataBR, linkWhatsApp, gerarMensagemCobrancaAmigavel } from '@/utils/helpers';
+import { formatarMoeda, formatarDataBR, linkWhatsApp, gerarMensagemCobrancaAmigavel, rotuloParcela, valorRematriculaVigente } from '@/utils/helpers';
 import { useSchool } from '@/context/SchoolContext';
+import { SecaoFamiliaIrmaos } from './SecaoFamiliaIrmaos';
 import {
   X,
   Printer,
@@ -53,7 +54,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
   onOpenRecibo,
   onEstornar,
 }) => {
-  const { currentRole, boletins } = useSchool();
+  const { currentRole, boletins, students, rematricularAluno } = useSchool();
   const [activeTab, setActiveTab] = useState<'geral' | 'financeiro' | 'saude' | 'renovacoes'>('geral');
 
   if (!isOpen || !student) return null;
@@ -310,6 +311,9 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
                 </div>
               </div>
 
+              {/* Família & Irmãos */}
+              <SecaoFamiliaIrmaos alunoId={student.id} />
+
               {/* Telefones de Emergência & Endereço */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 space-y-2 text-xs">
@@ -350,7 +354,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
                     <Heart className="w-4 h-4 text-rose-600" />
                     Alergias Conhecidas
                   </h4>
-                  <p className="text-xs font-bold text-slate-800">
+                  <p className="text-xs font-bold text-slate-800 whitespace-pre-line">
                     {student.saudeERotina.alergias || 'Nenhuma alergia relatada'}
                   </p>
                 </div>
@@ -378,10 +382,35 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
                 <h4 className="font-black text-xs text-slate-800 uppercase tracking-wider">
                   Medicamentos de Uso Contínuo & Cuidados Especiais
                 </h4>
-                <p className="text-xs text-slate-700">
+                <p className="text-xs text-slate-700 whitespace-pre-line">
                   {student.saudeERotina.medicamentosUsoContinuo || 'Nenhum medicamento contínuo'}
                 </p>
               </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                <h4 className="font-black text-xs text-slate-800 uppercase tracking-wider">
+                  Observações Médicas
+                </h4>
+                <p className="text-xs text-slate-700 whitespace-pre-line">
+                  {student.saudeERotina.observacoesMedicas || 'Nenhuma observação'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-[10px] font-bold">
+                <span className={`rounded-full px-2.5 py-1 ${student.saudeERotina.autorizacaoImagem ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                  Uso de imagem: {student.saudeERotina.autorizacaoImagem ? 'autorizado' : 'NÃO autorizado'}
+                </span>
+                <span className={`rounded-full px-2.5 py-1 ${student.saudeERotina.autorizacaoPasseios ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                  Passeios: {student.saudeERotina.autorizacaoPasseios ? 'autorizado' : 'NÃO autorizado'}
+                </span>
+              </div>
+
+              {student.saudeERotina.atualizadoEm && (
+                <p className="text-[10px] italic text-slate-500">
+                  Ficha atualizada por {student.saudeERotina.atualizadoPor || 'responsável'} em{' '}
+                  {new Date(student.saudeERotina.atualizadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </p>
+              )}
             </div>
           )}
 
@@ -403,7 +432,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
                   <tbody className="divide-y divide-slate-200">
                     {mensalidadesAluno.map((m) => (
                       <tr key={m.id} className="hover:bg-slate-50">
-                        <td className="p-3 font-mono font-bold">{String(m.numeroParcela).padStart(2, '0')}/12</td>
+                        <td className="p-3 font-mono font-bold">{rotuloParcela(m, mensalidadesAluno)}</td>
                         <td className="p-3 font-bold text-slate-800">{m.mesReferencia}</td>
                         <td className="p-3 text-slate-600">{formatarDataBR(m.dataVencimento)}</td>
                         <td className="p-3 font-black text-slate-900 font-mono">{formatarMoeda(m.valorFinal)}</td>
@@ -459,7 +488,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
                   Histórico oficial de rematrículas registrado na ficha timbrada.
                 </p>
                 <div className="mt-3 space-y-2">
-                  {student.renovacoes?.map((r, i) => (
+                  {(students.find((s) => s.id === student.id)?.renovacoes || student.renovacoes)?.map((r, i) => (
                     <div key={i} className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
                       <div>
                         <strong>Ano Letivo {r.ano}</strong> • Turma: {r.turma} ({r.idade})
@@ -469,6 +498,52 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
                   ))}
                 </div>
               </div>
+
+              {/* Rematrícula */}
+              {(() => {
+                const alunoAtual = students.find((s) => s.id === student.id) || student;
+                const anoAtivo = Number(config.anoLetivoAtivo) || new Date().getFullYear();
+                const anosPendentes = [anoAtivo, anoAtivo + 1].filter(
+                  (ano) =>
+                    !(alunoAtual.renovacoes || []).some((r) => String(r.ano) === String(ano)) &&
+                    !mensalidades.some((m) => m.alunoId === alunoAtual.id && m.ano === ano)
+                );
+                const valor = valorRematriculaVigente(config);
+                return (
+                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-2">
+                    <h4 className="font-black text-emerald-900 uppercase text-[11px] tracking-wider">Rematrícula</h4>
+                    {anosPendentes.length === 0 ? (
+                      <p className="text-emerald-800">✓ Aluno já matriculado para {anoAtivo} e {anoAtivo + 1}.</p>
+                    ) : (
+                      <>
+                        <p className="text-slate-700">
+                          Gera a taxa de rematrícula de <strong>{formatarMoeda(valor)}</strong> (vencimento em janeiro) e as
+                          mensalidades de fevereiro a dezembro de {formatarMoeda(Math.max(0, (alunoAtual.valorMensalidadePadrao || 0) - (alunoAtual.descontoPadrao || 0)))}.
+                          Para mudar de turma, use <em>Editar Dados</em> quando o novo ano começar.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {anosPendentes.map((ano) => (
+                            <button
+                              key={ano}
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Rematricular ${alunoAtual.nome} para ${ano}?
+
+Taxa de rematrícula: ${formatarMoeda(valor)} + mensalidades de fevereiro a dezembro.`)) {
+                                  rematricularAluno(alunoAtual.id, ano);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-black text-white hover:bg-emerald-700"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" /> Rematricular para {ano}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

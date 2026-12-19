@@ -18,6 +18,8 @@ import {
   Heart,
   Award,
   Sparkles,
+  CalendarHeart,
+  Shirt,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -40,7 +42,9 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'eventos', label: 'Eventos & Enquetes', icon: Sparkles, roles: ['diretoria', 'secretaria', 'professor'] },
     { id: 'notas', label: 'Notas & Boletim', icon: Award, roles: ['diretoria', 'secretaria', 'professor'] },
     { id: 'frequencia', label: 'Frequência & Diário', icon: CheckCircle2, roles: ['diretoria', 'secretaria', 'professor'] },
+    { id: 'calendario', label: 'Datas Comemorativas', icon: CalendarHeart, roles: ['diretoria', 'secretaria', 'professor'] },
     { id: 'financeiro', label: 'Financeiro', icon: DollarSign, roles: ['diretoria', 'secretaria'] },
+    { id: 'uniformes', label: 'Uniformes', icon: Shirt, roles: ['diretoria', 'secretaria'] },
     { id: 'despesas', label: 'Despesas', icon: Receipt, roles: ['diretoria'] },
     { id: 'turmas', label: 'Turmas', icon: GraduationCap, roles: ['diretoria', 'secretaria'] },
     { id: 'configuracoes', label: 'Configurações', icon: Settings, roles: ['diretoria'] },

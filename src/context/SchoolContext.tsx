@@ -34,7 +34,7 @@ import {
   realMensalidades,
   realDespesas,
 } from '@/data/realData';
-import { gerarMensalidadesParaAluno, gerarNumeroMatricula, gerarNumeroRecibo, calcularIdade, dataLocalISO } from '@/utils/helpers';
+import { gerarMensalidadesParaAluno, gerarNumeroMatricula, gerarNumeroRecibo, calcularIdade, dataLocalISO, ehMatricula, mesInicioParaMatricula, MES_INICIO_MENSALIDADES, valorMatriculaVigente, valorRematriculaVigente } from '@/utils/helpers';
 import { ToastNotification, ToastItem } from '@/components/ui/ToastNotification';
 
 interface SchoolContextType {
@@ -62,6 +62,11 @@ interface SchoolContextType {
   updateStudent: (id: string, data: Partial<Student>) => void;
   deleteStudent: (id: string) => void;
   getStudentById: (id: string) => Student | undefined;
+  // Família / irmãos
+  getIrmaos: (alunoId: string) => Student[];
+  getFamiliaDoAluno: (alunoId: string) => Student[];
+  vincularIrmao: (alunoId: string, irmaoId: string) => void;
+  desvincularDaFamilia: (alunoId: string) => void;
 
   // Turmas
   addTurma: (data: Omit<Turma, 'id'>) => void;
@@ -81,7 +86,8 @@ interface SchoolContextType {
     }
   ) => void;
   estornarMensalidade: (id: string) => void;
-  gerarCarnesAno: (alunoId: string, ano?: number) => void;
+  // Rematrícula: registra a renovação e gera taxa de rematrícula + mensalidades (fev–dez) do ano
+  rematricularAluno: (alunoId: string, ano: number) => void;
   atualizarMensalidade: (id: string, data: Partial<Mensalidade>) => void;
 
   // Despesas & DRE
@@ -438,7 +444,16 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     setStudents((prev) => [newStudent, ...prev]);
 
-    const novasMens = gerarMensalidadesParaAluno(newStudent, Number(config.anoLetivoAtivo) || 2026, newStudent.diaVencimentoPadrao);
+    const anoMatricula = Number(config.anoLetivoAtivo) || new Date().getFullYear();
+    // Matrícula no meio do ano: mensalidades só a partir do mês de entrada (não gera meses já passados)
+    const novasMens = gerarMensalidadesParaAluno(
+      newStudent,
+      anoMatricula,
+      newStudent.diaVencimentoPadrao,
+      valorMatriculaVigente(config),
+      mesInicioParaMatricula(anoMatricula),
+      'Matrícula'
+    );
     setMensalidades((prev) => [...prev, ...novasMens]);
 
     // Persistência assíncrona no MySQL (aluno primeiro, depois o carnê)
@@ -509,6 +524,59 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const getStudentById = (id: string) => students.find((s) => s.id === id);
+
+  // Família: alunos com o mesmo familiaId são irmãos. Aluno sem familiaId é uma família de um só.
+  const getFamiliaDoAluno = (alunoId: string): Student[] => {
+    const aluno = students.find((s) => s.id === alunoId);
+    if (!aluno) return [];
+    if (!aluno.familiaId) return [aluno];
+    return students.filter((s) => s.familiaId === aluno.familiaId);
+  };
+
+  const getIrmaos = (alunoId: string): Student[] => getFamiliaDoAluno(alunoId).filter((s) => s.id !== alunoId);
+
+  // Aplica novos familiaId em lote (estado + MySQL)
+  const aplicarFamilias = (mudancas: Map<string, string | undefined>) => {
+    if (mudancas.size === 0) return;
+    const agora = new Date().toISOString();
+    const atualizados = students
+      .filter((s) => mudancas.has(s.id) && s.familiaId !== mudancas.get(s.id))
+      .map((s) => ({ ...s, familiaId: mudancas.get(s.id), updatedAt: agora }));
+    if (atualizados.length === 0) return;
+    const porId = new Map(atualizados.map((s) => [s.id, s]));
+    setStudents((prev) => prev.map((s) => porId.get(s.id) || s));
+    for (const aluno of atualizados) {
+      salvarNoBanco('/api/students', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(aluno),
+      }, 'Erro ao salvar vínculo de família no MySQL');
+    }
+  };
+
+  const vincularIrmao = (alunoId: string, irmaoId: string) => {
+    const a = students.find((s) => s.id === alunoId);
+    const b = students.find((s) => s.id === irmaoId);
+    if (!a || !b || a.id === b.id) return;
+    if (a.familiaId && a.familiaId === b.familiaId) return;
+
+    // Usa a família já existente (se houver) e junta as duas famílias em uma só
+    const familiaId = a.familiaId || b.familiaId || `familia-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const membros = [...getFamiliaDoAluno(a.id), ...getFamiliaDoAluno(b.id)];
+    aplicarFamilias(new Map(membros.map((s) => [s.id, familiaId])));
+    notify(`${a.nome} e ${b.nome} agora estão vinculados como irmãos.`, 'success', 'Família Atualizada');
+  };
+
+  const desvincularDaFamilia = (alunoId: string) => {
+    const aluno = students.find((s) => s.id === alunoId);
+    if (!aluno?.familiaId) return;
+    const restantes = getIrmaos(alunoId);
+    const mudancas = new Map<string, string | undefined>([[alunoId, undefined]]);
+    // Se sobrar só um aluno na família, ela deixa de existir
+    if (restantes.length === 1) mudancas.set(restantes[0].id, undefined);
+    aplicarFamilias(mudancas);
+    notify(`${aluno.nome} foi desvinculado(a) da família.`, 'info', 'Família Atualizada');
+  };
 
   // Turmas
   const addTurma = (data: Omit<Turma, 'id'>) => {
@@ -650,22 +718,63 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     notify('Pagamento estornado com sucesso. A mensalidade voltou para pendente.', 'warning', 'Estorno Realizado');
   };
 
-  const gerarCarnesAno = (alunoId: string, ano: number = 2026) => {
+  const rematricularAluno = (alunoId: string, ano: number) => {
     const aluno = getStudentById(alunoId);
     if (!aluno) return;
-    const novas = gerarMensalidadesParaAluno(aluno, ano, aluno.diaVencimentoPadrao);
-    setMensalidades((prev) => {
-      const outras = prev.filter((m) => !(m.alunoId === alunoId && m.ano === ano));
-      return [...outras, ...novas];
-    });
+    const geradas = gerarMensalidadesParaAluno(
+      aluno,
+      ano,
+      aluno.diaVencimentoPadrao,
+      valorRematriculaVigente(config),
+      MES_INICIO_MENSALIDADES,
+      'Rematrícula'
+    );
 
-    salvarNoBanco('/api/mensalidades', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(novas),
-    }, 'Erro ao gerar carnês no MySQL');
+    // Só cria o que ainda não existe: nunca sobrescreve cobranças já lançadas/pagas
+    const existentes = mensalidades.filter((m) => m.alunoId === alunoId && m.ano === ano);
+    const jaTemTaxa = existentes.some((m) => ehMatricula(m));
+    const mesesComMensalidade = new Set(existentes.filter((m) => !ehMatricula(m)).map((m) => m.mesIndex));
+    const novas = geradas.filter((g) => (ehMatricula(g) ? !jaTemTaxa : !mesesComMensalidade.has(g.mesIndex)));
 
-    notify(`Carnê de ${ano} gerado com sucesso!`, 'success', 'Carnê Gerado');
+    // Registro no histórico de matrículas (ficha)
+    const jaRenovado = (aluno.renovacoes || []).some((r) => String(r.ano) === String(ano));
+    if (!jaRenovado) {
+      const renovacoes = [
+        ...(aluno.renovacoes || []),
+        {
+          ano: String(ano),
+          idade: calcularIdade(aluno.dataNascimento),
+          turma: aluno.turmaNome,
+          matricula: aluno.matricula,
+          dataRenovacao: new Date().toLocaleDateString('pt-BR'),
+          status: 'Rematriculado',
+        },
+      ];
+      const atualizado = { ...aluno, renovacoes, updatedAt: new Date().toISOString() };
+      setStudents((prev) => prev.map((s) => (s.id === alunoId ? atualizado : s)));
+      salvarNoBanco('/api/students', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(atualizado),
+      }, 'Erro ao registrar rematrícula no MySQL');
+    }
+
+    if (novas.length > 0) {
+      setMensalidades((prev) => [...prev, ...novas]);
+      salvarNoBanco('/api/mensalidades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(novas),
+      }, 'Erro ao gerar cobranças da rematrícula no MySQL');
+    }
+
+    notify(
+      novas.length > 0
+        ? `${aluno.nome} rematriculado(a) para ${ano}: taxa de rematrícula + ${novas.filter((n) => !ehMatricula(n)).length} mensalidades geradas.`
+        : `${aluno.nome} já estava rematriculado(a) para ${ano}. Nenhuma cobrança nova foi criada.`,
+      novas.length > 0 ? 'success' : 'info',
+      'Rematrícula'
+    );
   };
 
   const atualizarMensalidade = (id: string, data: Partial<Mensalidade>) => {
@@ -1243,12 +1352,16 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateStudent,
         deleteStudent,
         getStudentById,
+        getIrmaos,
+        getFamiliaDoAluno,
+        vincularIrmao,
+        desvincularDaFamilia,
         addTurma,
         updateTurma,
         deleteTurma,
         baixarMensalidade,
         estornarMensalidade,
-        gerarCarnesAno,
+        rematricularAluno,
         atualizarMensalidade,
         addDespesa,
         updateDespesa,

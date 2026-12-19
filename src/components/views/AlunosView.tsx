@@ -397,7 +397,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
             <strong className="text-slate-900 font-bold">{studentToDelete?.nome}</strong> (Matrícula:{' '}
             <span className="font-mono font-bold">{studentToDelete?.matricula}</span>)?
             <div className="mt-3 p-3 bg-rose-50 rounded-xl border border-rose-200 text-rose-800 text-xs leading-relaxed">
-              <strong>⚠️ Aviso Importante:</strong> Esta ação apagará definitivamente o cadastro do aluno, informações médicas de saúde e todas as 12 parcelas de mensalidades do ano letivo vinculadas.
+              <strong>⚠️ Aviso Importante:</strong> Esta ação apagará definitivamente o cadastro do aluno, informações médicas de saúde e todas as cobranças (matrícula e mensalidades) vinculadas.
             </div>
           </div>
         }

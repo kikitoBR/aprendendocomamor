@@ -77,6 +77,9 @@ export interface SaudeERotina {
   pessoasAutorizadasBusca: string;
   autorizacaoImagem: boolean;
   autorizacaoPasseios: boolean;
+  // Rastro da última alteração (ex.: "Família (Portal)" ou "Secretaria Escolar")
+  atualizadoPor?: string;
+  atualizadoEm?: string; // ISO
 }
 
 export interface RenovacaoHistorico {
@@ -111,6 +114,8 @@ export interface Student {
   anoLetivo: string;
   status: StatusAluno;
   responsaveis: ResponsaveisInfo;
+  // Alunos com o mesmo familiaId são irmãos (mesma família no Portal dos Pais)
+  familiaId?: string;
   endereco: EnderecoInfo;
   saudeERotina: SaudeERotina;
   renovacoes: RenovacaoHistorico[];
@@ -218,6 +223,10 @@ export interface EscolaConfig {
   anoLetivoAtivo: string;
   diaVencimentoPadrao: number;
   metaFaturamentoMensal: number;
+  // Taxa de matrícula cobrada em janeiro (0/vazio = mesmo valor da mensalidade do aluno)
+  valorMatricula?: number;
+  // Taxa de rematrícula (aluno que renova para o ano seguinte)
+  valorRematricula?: number;
 }
 
 export type Bimestre = 1 | 2 | 3 | 4;
