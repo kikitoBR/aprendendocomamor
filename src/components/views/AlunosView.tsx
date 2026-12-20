@@ -6,7 +6,7 @@ import { Student } from '@/types';
 import { formatarDataBR, linkWhatsApp, normalizarTexto, dataLocalISO } from '@/utils/helpers';
 import * as XLSX from 'xlsx';
 import { Search, Plus, Printer, CreditCard, Eye, MessageCircle, Download, LayoutGrid, List, Trash2, ChevronRight } from 'lucide-react';
-import { corp, PaginaCabecalho, Botao, BotaoIcone, Avatar, Vazio } from '@/components/ui/corp';
+import { corp, PaginaCabecalho, Botao, BotaoIcone, Avatar, Vazio, Selo, Segmentado } from '@/components/ui/corp';
 import { ModalConfirmacao } from '@/components/modals/ModalConfirmacao';
 
 interface AlunosViewProps {
@@ -28,11 +28,18 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
   const [busca, setBusca] = useState('');
   const [filtroTurma, setFiltroTurma] = useState('todas');
   const [filtroTurno, setFiltroTurno] = useState('todos');
+  // Arquivados (saíram da escola) ficam fora da lista por padrão
+  const [situacao, setSituacao] = useState<'ativos' | 'arquivados' | 'todos'>('ativos');
   const [viewMode, setViewMode] = useState<'cards' | 'tabela'>('tabela');
   const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
 
+  const ehAtivo = (a: Student) => !a.status || a.status === 'Ativo';
+  const totalArquivados = students.filter((a) => !ehAtivo(a)).length;
+
   // Filtragem
   const alunosFiltrados = students.filter((aluno) => {
+    if (situacao === 'ativos' && !ehAtivo(aluno)) return false;
+    if (situacao === 'arquivados' && ehAtivo(aluno)) return false;
     const termoNorm = normalizarTexto(busca);
     const digitosBusca = busca.replace(/\D/g, '');
 
@@ -77,7 +84,7 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
     XLSX.writeFile(workbook, `alunos_aprendendo_com_amor_${dataLocalISO()}.xlsx`);
   };
 
-  const ativos = students.filter((s) => !s.status || s.status === 'Ativo').length;
+  const ativos = students.length - totalArquivados;
   const filtroAtivo = Boolean(busca || filtroTurma !== 'todas' || filtroTurno !== 'todos');
   const zapDe = (aluno: Student) => {
     const tel = aluno.responsaveis?.mae?.telefone || aluno.responsaveis?.pai?.telefone;
@@ -137,12 +144,20 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-500 px-1">
-        <span>
-          {alunosFiltrados.length === students.length
-            ? `${students.length} alunos`
-            : `${alunosFiltrados.length} de ${students.length} alunos`}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmentado
+            rotulo="Situação da matrícula"
+            valor={situacao}
+            onChange={setSituacao}
+            opcoes={[
+              { valor: 'ativos', rotulo: 'Ativos', contagem: ativos },
+              { valor: 'arquivados', rotulo: 'Arquivados', contagem: totalArquivados },
+              { valor: 'todos', rotulo: 'Todos', contagem: students.length },
+            ]}
+          />
+          <span>{alunosFiltrados.length} na lista</span>
+        </div>
         {filtroAtivo && (
           <button type="button" onClick={() => { setBusca(''); setFiltroTurma('todas'); setFiltroTurno('todos'); }} className="font-semibold text-slate-600 hover:text-slate-900">
             Limpar filtros
@@ -152,7 +167,10 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
 
       {alunosFiltrados.length === 0 ? (
         <div className={corp.cartao}>
-          <Vazio titulo="Nenhum aluno encontrado" descricao="Ajuste a busca ou os filtros." />
+          <Vazio
+            titulo={situacao === 'arquivados' && totalArquivados === 0 ? 'Nenhuma matrícula arquivada' : 'Nenhum aluno encontrado'}
+            descricao={situacao === 'arquivados' && totalArquivados === 0 ? 'Para arquivar, abra a ficha do aluno e use “Arquivar”.' : 'Ajuste a busca ou os filtros.'}
+          />
         </div>
       ) : (
         <>
@@ -165,7 +183,10 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                   <button type="button" onClick={() => onSelectStudent(aluno)} className="flex flex-1 min-w-0 items-center gap-3 text-left">
                     <Avatar nome={aluno.nome} fotoUrl={aluno.fotoUrl} />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-slate-900 truncate">{aluno.nome}</p>
+                      <p className="text-sm font-medium text-slate-900 truncate">
+                        {aluno.nome}
+                        {!ehAtivo(aluno) && <Selo className="ml-1.5 align-middle">Arquivado</Selo>}
+                      </p>
                       <p className="text-[11px] text-slate-500 truncate">
                         {aluno.turmaNome} • {aluno.turno} • <span className="tabular-nums">{aluno.matricula}</span>
                       </p>
@@ -208,7 +229,10 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                           <button type="button" onClick={() => onSelectStudent(aluno)} className="flex items-center gap-3 text-left">
                             <Avatar nome={aluno.nome} fotoUrl={aluno.fotoUrl} tamanho="sm" />
                             <span>
-                              <span className="block font-medium text-slate-900 hover:underline">{aluno.nome}</span>
+                              <span className="block font-medium text-slate-900 hover:underline">
+                                {aluno.nome}
+                                {!ehAtivo(aluno) && <Selo className="ml-1.5 align-middle">Arquivado</Selo>}
+                              </span>
                               <span className="block text-[11px] text-slate-500 tabular-nums">{aluno.matricula}</span>
                             </span>
                           </button>
@@ -259,7 +283,10 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
                     <button type="button" onClick={() => onSelectStudent(aluno)} className="flex items-center gap-3 text-left">
                       <Avatar nome={aluno.nome} fotoUrl={aluno.fotoUrl} />
                       <span className="min-w-0">
-                        <span className="block font-medium text-slate-900 truncate hover:underline">{aluno.nome}</span>
+                        <span className="block font-medium text-slate-900 truncate hover:underline">
+                          {aluno.nome}
+                          {!ehAtivo(aluno) && <Selo className="ml-1.5 align-middle">Arquivado</Selo>}
+                        </span>
                         <span className="block text-[11px] text-slate-500">{aluno.turmaNome} • {aluno.turno} • <span className="tabular-nums">{aluno.matricula}</span></span>
                       </span>
                     </button>
@@ -303,7 +330,8 @@ export const AlunosView: React.FC<AlunosViewProps> = ({
             <strong className="text-slate-900 font-bold">{studentToDelete?.nome}</strong> (Matrícula:{' '}
             <span className="font-mono font-bold">{studentToDelete?.matricula}</span>)?
             <div className="mt-3 p-3 bg-rose-50 rounded-xl border border-rose-200 text-rose-800 text-xs leading-relaxed">
-              <strong>⚠️ Aviso Importante:</strong> Esta ação apagará definitivamente o cadastro do aluno, informações médicas de saúde e todas as cobranças (matrícula e mensalidades) vinculadas.
+              <strong>Atenção:</strong> esta ação apaga definitivamente o cadastro, a ficha de saúde e todas as cobranças e pagamentos do aluno.
+              Se o aluno apenas saiu da escola, prefira <strong>Arquivar</strong> na ficha do aluno: o histórico fica guardado e pode ser reativado.
             </div>
           </div>
         }

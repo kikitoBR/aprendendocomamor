@@ -48,3 +48,27 @@ export async function garantirColunaFamilia(): Promise<void> {
   }
   global._colunaFamiliaOk = true;
 }
+
+declare global {
+  var _colunaArquivamentoOk: boolean | undefined;
+}
+
+/**
+ * Garante a coluna `arquivamento` (JSON em texto) na tabela `alunos` (migração automática, idempotente).
+ * Guarda motivo, data de saída e as mensalidades canceladas quando a matrícula é arquivada.
+ */
+export async function garantirColunaArquivamento(): Promise<void> {
+  if (global._colunaArquivamentoOk) return;
+  const cols = await query<{ total: number }[]>(
+    `SELECT COUNT(*) AS total FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'alunos' AND COLUMN_NAME = 'arquivamento'`
+  );
+  if (Number(cols[0]?.total) === 0) {
+    try {
+      await query('ALTER TABLE alunos ADD COLUMN arquivamento TEXT NULL');
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw err;
+    }
+  }
+  global._colunaArquivamentoOk = true;
+}

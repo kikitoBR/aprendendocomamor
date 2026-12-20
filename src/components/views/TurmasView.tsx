@@ -105,7 +105,7 @@ export const TurmasView: React.FC<TurmasViewProps> = ({
   const totalVagas = turmas.reduce((a, t) => a + (t.capacidadeMaxima || 0), 0);
   const ocupacaoGeral = totalVagas ? Math.round((totalAtivos / totalVagas) * 100) : 0;
   const alunosNaEdicao = turmaEmEdicao ? students.filter((s) => s.turmaId === turmaEmEdicao.id).length : 0;
-  const listaModal = turmaAlunosModal ? students.filter((s) => s.turmaId === turmaAlunosModal.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : [];
+  const listaModal = turmaAlunosModal ? alunosDa(turmaAlunosModal.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : [];
 
   const corBarra = (pct: number) => (pct >= 100 ? 'bg-rose-500' : pct >= 85 ? 'bg-amber-400' : 'bg-slate-900');
 

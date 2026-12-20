@@ -4,6 +4,19 @@ export type Turno = 'Manhã' | 'Tarde' | 'Integral' | 'Semi-integral';
 
 export type StatusAluno = 'Ativo' | 'Inativo' | 'Trancado' | 'Concluído';
 
+export type MotivoArquivamento = 'Transferência' | 'Desistência' | 'Concluiu' | 'Outro';
+
+/** Registro da saída do aluno (matrícula arquivada). O cadastro e o histórico são mantidos. */
+export interface ArquivamentoInfo {
+  motivo: MotivoArquivamento;
+  dataSaida: string; // AAAA-MM-DD
+  observacao?: string;
+  arquivadoPor?: string;
+  arquivadoEm: string; // ISO
+  /** Mensalidades em aberto canceladas no arquivamento (voltam a "Pendente" se o aluno for reativado). */
+  mensalidadesCanceladas?: string[];
+}
+
 export type StatusPagamento = 'Pendente' | 'Pago' | 'Atrasado' | 'Cancelado';
 
 export type FormaPagamento = 'PIX' | 'Dinheiro' | 'Cartão de Débito' | 'Cartão de Crédito' | 'Transferência';
@@ -116,6 +129,8 @@ export interface Student {
   responsaveis: ResponsaveisInfo;
   // Alunos com o mesmo familiaId são irmãos (mesma família no Portal dos Pais)
   familiaId?: string;
+  // Preenchido quando a matrícula é arquivada (aluno saiu da escola)
+  arquivamento?: ArquivamentoInfo;
   endereco: EnderecoInfo;
   saudeERotina: SaudeERotina;
   renovacoes: RenovacaoHistorico[];

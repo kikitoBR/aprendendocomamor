@@ -17,6 +17,7 @@ import {
   EventoEscolar,
   RespostaEnquete,
   ParticipanteEvento,
+  MotivoArquivamento,
 } from '@/types';
 import {
   initialConfig,
@@ -61,6 +62,13 @@ interface SchoolContextType {
   addStudent: (data: Partial<Student>) => Student;
   updateStudent: (id: string, data: Partial<Student>) => void;
   deleteStudent: (id: string) => void;
+  /** Arquiva a matrícula (aluno saiu da escola) mantendo cadastro e histórico; pode cancelar as mensalidades em aberto. */
+  arquivarAluno: (
+    id: string,
+    dados: { motivo: MotivoArquivamento; dataSaida: string; observacao?: string; cancelarMensalidades: boolean }
+  ) => void;
+  /** Desfaz o arquivamento: volta a "Ativo" e reabre as mensalidades canceladas no arquivamento. */
+  reativarAluno: (id: string) => void;
   getStudentById: (id: string) => Student | undefined;
   // Família / irmãos
   getIrmaos: (alunoId: string) => Student[];
@@ -525,6 +533,83 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }, 'Erro ao excluir aluno no MySQL');
 
     notify(`Matrícula de ${aluno?.nome || 'aluno'} e histórico excluídos.`, 'info', 'Matrícula Removida');
+  };
+
+  // Mensalidades em aberto (não pagas nem canceladas) com vencimento a partir da data de saída
+  const mensalidadesAbertasApos = (alunoId: string, dataSaida: string) =>
+    mensalidades.filter(
+      (m) => m.alunoId === alunoId && m.status !== 'Pago' && m.status !== 'Cancelado' && m.dataVencimento >= dataSaida
+    );
+
+  const gravarStatusMensalidades = (ids: string[], status: Mensalidade['status']) => {
+    if (ids.length === 0) return;
+    const alvo = new Set(ids);
+    setMensalidades((prev) => prev.map((m) => (alvo.has(m.id) ? { ...m, status } : m)));
+    for (const id of ids) {
+      salvarNoBanco('/api/mensalidades', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, data: { status } }),
+      }, 'Erro ao atualizar mensalidade no MySQL');
+    }
+  };
+
+  const arquivarAluno: SchoolContextType['arquivarAluno'] = (id, dados) => {
+    const atual = students.find((s) => s.id === id);
+    if (!atual) return;
+    const canceladas = dados.cancelarMensalidades ? mensalidadesAbertasApos(id, dados.dataSaida).map((m) => m.id) : [];
+    const arquivado: Student = {
+      ...atual,
+      status: dados.motivo === 'Concluiu' ? 'Concluído' : 'Inativo',
+      arquivamento: {
+        motivo: dados.motivo,
+        dataSaida: dados.dataSaida,
+        observacao: dados.observacao?.trim() || undefined,
+        arquivadoPor: currentRole,
+        arquivadoEm: new Date().toISOString(),
+        mensalidadesCanceladas: canceladas,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    setStudents((prev) => prev.map((s) => (s.id === id ? arquivado : s)));
+    salvarNoBanco('/api/students', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(arquivado),
+    }, 'Erro ao arquivar matrícula no MySQL');
+    gravarStatusMensalidades(canceladas, 'Cancelado');
+
+    notify(
+      canceladas.length > 0
+        ? `Matrícula de ${atual.nome} arquivada e ${canceladas.length} mensalidade(s) em aberto cancelada(s).`
+        : `Matrícula de ${atual.nome} arquivada.`,
+      'info',
+      'Matrícula arquivada'
+    );
+  };
+
+  const reativarAluno = (id: string) => {
+    const atual = students.find((s) => s.id === id);
+    if (!atual) return;
+    const ids = atual.arquivamento?.mensalidadesCanceladas || [];
+    // Só reabre o que ainda está cancelado (não mexe no que foi alterado depois)
+    const reabrir = mensalidades.filter((m) => ids.includes(m.id) && m.status === 'Cancelado').map((m) => m.id);
+    const reativado: Student = { ...atual, status: 'Ativo', arquivamento: undefined, updatedAt: new Date().toISOString() };
+    setStudents((prev) => prev.map((s) => (s.id === id ? reativado : s)));
+    salvarNoBanco('/api/students', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reativado),
+    }, 'Erro ao reativar matrícula no MySQL');
+    gravarStatusMensalidades(reabrir, 'Pendente');
+
+    notify(
+      reabrir.length > 0
+        ? `${atual.nome} voltou a ficar ativo(a). ${reabrir.length} mensalidade(s) reaberta(s).`
+        : `${atual.nome} voltou a ficar ativo(a).`,
+      'success',
+      'Matrícula reativada'
+    );
   };
 
   const getStudentById = (id: string) => students.find((s) => s.id === id);
@@ -1355,6 +1440,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         addStudent,
         updateStudent,
         deleteStudent,
+        arquivarAluno,
+        reativarAluno,
         getStudentById,
         getIrmaos,
         getFamiliaDoAluno,

@@ -5,7 +5,8 @@ import { Student, Mensalidade, EscolaConfig, BoletimAluno } from '@/types';
 import { formatarMoeda, formatarDataBR, linkWhatsApp, rotuloParcela, valorRematriculaVigente } from '@/utils/helpers';
 import { useSchool } from '@/context/SchoolContext';
 import { SecaoFamiliaIrmaos } from './SecaoFamiliaIrmaos';
-import { Printer, Edit, Trash2, Phone, MessageCircle, MapPin, Heart, CreditCard, RotateCcw, Award } from 'lucide-react';
+import { ModalArquivarAluno } from './ModalArquivarAluno';
+import { Archive, ArchiveRestore, Printer, Edit, Trash2, Phone, MessageCircle, MapPin, Heart, CreditCard, RotateCcw, Award } from 'lucide-react';
 import { corp, Botao, BotaoIcone, Selo, Vazio, Avatar, Janela } from '@/components/ui/corp';
 
 interface ModalDetalhesAlunoProps {
@@ -39,8 +40,9 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
   onOpenBaixa,
   onOpenRecibo,
 }) => {
-  const { currentRole, boletins, students, rematricularAluno } = useSchool();
+  const { currentRole, boletins, students, rematricularAluno, arquivarAluno, reativarAluno } = useSchool();
   const [activeTab, setActiveTab] = useState<'geral' | 'financeiro' | 'saude' | 'renovacoes'>('geral');
+  const [arquivarAberto, setArquivarAberto] = useState(false);
 
   if (!isOpen || !student) return null;
 
@@ -66,6 +68,10 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
     .reduce((acc, curr) => acc + curr.valorFinal, 0);
 
   const r = student.responsaveis;
+  // Versão atual do aluno no contexto (a ficha recebe uma cópia do momento em que foi aberta)
+  const vivo = students.find((x) => x.id === student.id) || student;
+  const arq = vivo.arquivamento;
+  const arquivado = !!arq || (vivo.status !== 'Ativo' && !!vivo.status);
   const s = student.saudeERotina;
   const end = student.endereco;
   const anoLetivo = config.anoLetivoAtivo || String(new Date().getFullYear());
@@ -94,7 +100,7 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
           <span className="min-w-0">
             <span className="block truncate">{student.nome}</span>
             <span className="flex flex-wrap items-center gap-1.5 mt-1">
-              <Selo tom={student.status === 'Ativo' ? 'sucesso' : 'neutro'}>{student.status}</Selo>
+              <Selo tom={vivo.status === 'Ativo' ? 'sucesso' : 'neutro'}>{arquivado ? 'Arquivado' : vivo.status}</Selo>
               <Selo>{student.turmaNome}</Selo>
               <Selo>{student.turno}</Selo>
             </span>
@@ -110,10 +116,14 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
       rodape={
         <div className="flex items-center justify-between gap-2">
           {!isProfessor ? (
-            <Botao variante="perigo" icone={Trash2} onClick={() => onDelete(student.id)}>
-              <span className="hidden sm:inline">Excluir matrícula</span>
-              <span className="sm:hidden">Excluir</span>
-            </Botao>
+            <div className="flex items-center gap-1.5">
+              <BotaoIcone icone={Trash2} rotulo="Excluir matrícula definitivamente" tom="perigo" onClick={() => onDelete(student.id)} className="w-10 h-10" />
+              {arquivado ? (
+                <Botao icone={ArchiveRestore} onClick={() => reativarAluno(student.id)}>Reativar</Botao>
+              ) : (
+                <Botao icone={Archive} onClick={() => setArquivarAberto(true)}>Arquivar</Botao>
+              )}
+            </div>
           ) : (
             <span />
           )}
@@ -127,6 +137,22 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
       }
     >
       <div className="space-y-4">
+        {arquivado && (
+          <div className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 flex items-start gap-2.5">
+            <Archive className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+            <div className="min-w-0 text-sm">
+              <p className="font-medium text-slate-900">
+                Matrícula arquivada{arq ? ` · ${arq.motivo === 'Concluiu' ? 'concluiu os estudos' : arq.motivo.toLowerCase()}` : ''}
+              </p>
+              <p className="text-xs text-slate-600">
+                {arq ? `Saída em ${formatarDataBR(arq.dataSaida)}` : `Situação: ${vivo.status}`}
+                {arq?.mensalidadesCanceladas?.length ? ` · ${arq.mensalidadesCanceladas.length} mensalidade(s) cancelada(s)` : ''}
+              </p>
+              {arq?.observacao && <p className="text-xs text-slate-500 mt-0.5">{arq.observacao}</p>}
+            </div>
+          </div>
+        )}
+
         {/* Ações rápidas */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           <Botao compacto icone={Printer} onClick={() => onPrintFicha(student)}>Ficha</Botao>
@@ -368,6 +394,16 @@ export const ModalDetalhesAluno: React.FC<ModalDetalhesAlunoProps> = ({
           );
         })()}
       </div>
+
+      {arquivarAberto && (
+        <ModalArquivarAluno
+          aberta
+          aluno={vivo}
+          mensalidades={mensalidades}
+          onFechar={() => setArquivarAberto(false)}
+          onConfirmar={(dados) => arquivarAluno(student.id, dados)}
+        />
+      )}
     </Janela>
   );
 };
