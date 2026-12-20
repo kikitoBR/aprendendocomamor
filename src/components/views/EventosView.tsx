@@ -624,7 +624,7 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
           </div>
 
           {/* LISTA EM CARTÕES (CELULAR) — sem rolagem lateral */}
-          <ul className="md:hidden divide-y divide-slate-100">
+          <ul className="lg:hidden divide-y divide-slate-100">
             {participantesFiltrados.length === 0 ? (
               <li className="py-10 text-center text-slate-500 font-bold text-xs">Nenhum aluno encontrado com os filtros selecionados.</li>
             ) : (
@@ -713,30 +713,25 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
           </ul>
 
           {/* PLANILHA INTERATIVA DE PARTICIPAÇÃO (ESPELHO DE CIRCO + PASCOA.html) — tablet/desktop */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden lg:block">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100/90 text-slate-700 border-b border-slate-200 text-[11px] uppercase tracking-wider font-black">
-                  <th className="py-3 px-4 w-12 text-center">Nº</th>
-                  <th className="py-3 px-4">Aluno(a)</th>
-                  <th className="py-3 px-4">Turma</th>
-                  <th className="py-3 px-4 text-center">Irá Participar? (Voto)</th>
-                  <th className="py-3 px-4">Observações / Recado</th>
+                  <th className="py-3 pl-4 pr-2 w-10 text-center">Nº</th>
+                  <th className="py-3 px-3">Aluno(a)</th>
+                  <th className="py-3 px-3 text-center">Participa?</th>
+                  <th className="py-3 px-3">Recado</th>
                   {currentEvento.ePago && podeVerFinanceiro && (
-                    <>
-                      <th className="py-3 px-4 text-center">Valor</th>
-                      <th className="py-3 px-4 text-center">Forma Pagto</th>
-                      <th className="py-3 px-4 text-center">Status Pagto</th>
-                    </>
+                    <th className="py-3 px-3">Pagamento</th>
                   )}
-                  <th className="py-3 px-4 text-right">Ações Rápidas</th>
+                  <th className="py-3 pl-3 pr-4 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {participantesFiltrados.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={currentEvento.ePago && podeVerFinanceiro ? 9 : 6}
+                      colSpan={currentEvento.ePago && podeVerFinanceiro ? 6 : 5}
                       className="py-12 text-center text-slate-500 font-bold"
                     >
                       Nenhum aluno encontrado com os filtros selecionados.
@@ -754,27 +749,25 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
                         }`}
                       >
                         {/* Índice */}
-                        <td className="py-3 px-4 text-center font-bold text-slate-400 text-xs">
+                        <td className="py-2.5 pl-4 pr-2 text-center font-bold text-slate-400 text-xs tabular-nums">
                           {idx + 1}
                         </td>
 
-                        {/* Nome do Aluno */}
-                        <td className="py-3 px-4 font-black text-slate-900">
-                          <div className="flex items-center gap-2">
+                        {/* Nome do Aluno + Turma */}
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2 min-w-0">
                             <div className="w-7 h-7 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center font-black text-xs shrink-0">
                               {p.alunoNome.charAt(0)}
                             </div>
-                            <span className="truncate max-w-[200px]">{p.alunoNome}</span>
+                            <div className="min-w-0">
+                              <span className="block font-black text-slate-900 truncate max-w-[220px]">{p.alunoNome}</span>
+                              <span className="block text-[11px] font-medium text-slate-500 truncate max-w-[220px]">{p.turmaNome}</span>
+                            </div>
                           </div>
                         </td>
 
-                        {/* Turma */}
-                        <td className="py-3 px-4 font-bold text-slate-700 whitespace-nowrap">
-                          {p.turmaNome}
-                        </td>
-
                         {/* Voto / Irá participar? com Alternância Rápida */}
-                        <td className="py-3 px-4 text-center whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
                           {['diretoria', 'secretaria', 'professor'].includes(currentRole) ? (
                             <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
                               <button
@@ -830,10 +823,10 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
                         </td>
 
                         {/* Observação */}
-                        <td className="py-3 px-4 text-slate-600 text-xs max-w-[200px]">
+                        <td className="py-2.5 px-3 text-slate-600 text-xs max-w-[180px]">
                           {p.observacao ? (
                             <span className="italic text-slate-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 block truncate" title={p.observacao}>
-                              "{p.observacao}"
+                              &ldquo;{p.observacao}&rdquo;
                             </span>
                           ) : (
                             <span className="text-slate-400">-</span>
@@ -842,37 +835,33 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
 
                         {/* Colunas Financeiras se o Evento for Pago e o usuário tiver permissão */}
                         {currentEvento.ePago && podeVerFinanceiro && (
-                          <>
-                            <td className="py-3 px-4 text-center font-bold text-slate-800 whitespace-nowrap">
-                              {formatarMoeda(p.valor || currentEvento.valorPorAluno)}
-                            </td>
-
-                            <td className="py-3 px-4 text-center font-semibold text-slate-600 whitespace-nowrap">
-                              {p.formaPagamento || '-'}
-                            </td>
-
-                            <td className="py-3 px-4 text-center whitespace-nowrap">
-                              {p.statusPagamento === 'pago' ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                  <Check className="w-3 h-3 stroke-[3]" />
-                                  Pago
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <div className="flex items-center gap-2">
+                                {p.statusPagamento === 'pago' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                                    <Check className="w-3 h-3 stroke-[3]" />
+                                    Pago
+                                  </span>
+                                ) : p.statusPagamento === 'isento' ? (
+                                  <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600">
+                                    Isento
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800">
+                                    <Clock className="w-3 h-3" />
+                                    Pendente
+                                  </span>
+                                )}
+                                <span className="text-[11px] text-slate-500 tabular-nums">
+                                  {formatarMoeda(p.valor || currentEvento.valorPorAluno)}
+                                  {p.formaPagamento ? ` · ${p.formaPagamento}` : ''}
                                 </span>
-                              ) : p.statusPagamento === 'isento' ? (
-                                <span className="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-600">
-                                  Isento
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                  <Clock className="w-3 h-3" />
-                                  Pendente
-                                </span>
-                              )}
+                              </div>
                             </td>
-                          </>
                         )}
 
                         {/* Ações */}
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             {/* Botão WhatsApp para lembrar responsável */}
                             {tel && (
