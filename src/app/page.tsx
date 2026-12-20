@@ -359,6 +359,7 @@ function MainApp() {
 
       {/* Modais de Operação */}
       <ModalNovoAluno
+        key={isNovoAlunoModalOpen ? `aluno-${studentToEdit?.id ?? 'novo'}` : 'aluno-fechado'}
         isOpen={isNovoAlunoModalOpen}
         onClose={() => setIsNovoAlunoModalOpen(false)}
         onSave={handleSaveStudent}
@@ -368,6 +369,7 @@ function MainApp() {
       />
 
       <ModalDetalhesAluno
+        key={selectedStudentForDetails?.id ?? 'detalhes-fechado'}
         isOpen={!!selectedStudentForDetails}
         onClose={() => setSelectedStudentForDetails(null)}
         student={selectedStudentForDetails}
@@ -384,6 +386,7 @@ function MainApp() {
       />
 
       <ModalBaixaMensalidade
+        key={baixaModalOpen ? `baixa-${mensalidadeToPay?.id}` : 'baixa-fechada'}
         isOpen={baixaModalOpen}
         onClose={() => setBaixaModalOpen(false)}
         mensalidade={mensalidadeToPay}

@@ -226,9 +226,16 @@ export const Janela: React.FC<{
   children: React.ReactNode;
 }> = ({ aberta, titulo, subtitulo, onFechar, rodape, largura = 'md', children }) => {
   const idTitulo = React.useId();
+  const refJanela = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (!aberta) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onFechar();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Com janelas empilhadas (ex.: baixa aberta sobre a ficha), o Esc fecha só a de cima
+      const abertas = document.querySelectorAll('[role="dialog"]');
+      if (abertas[abertas.length - 1] !== refJanela.current) return;
+      onFechar();
+    };
     document.addEventListener('keydown', onKey);
     const anterior = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -240,7 +247,7 @@ export const Janela: React.FC<{
   if (!aberta) return null;
   const max = largura === 'xl' ? 'sm:max-w-3xl' : largura === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md';
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
+    <div ref={refJanela} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby={idTitulo}>
       <button type="button" aria-label="Fechar" className="absolute inset-0 bg-slate-900/50" onClick={onFechar} />
       <div className={`relative w-full ${max} max-h-[92dvh] flex flex-col bg-white rounded-t-2xl sm:rounded-xl shadow-2xl border border-slate-200`}>
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200">
