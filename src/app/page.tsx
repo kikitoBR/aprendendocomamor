@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { SchoolProvider, useSchool } from '@/context/SchoolContext';
 import { Header } from '@/components/Header';
 import { DashboardView } from '@/components/views/DashboardView';
+import { DashboardCorporativoView } from '@/components/views/DashboardCorporativoView';
 import { AlunosView } from '@/components/views/AlunosView';
 import { FinanceiroView } from '@/components/views/FinanceiroView';
 import { DespesasView } from '@/components/views/DespesasView';
@@ -179,6 +180,23 @@ function MainApp() {
     }
   };
 
+  // Layout do painel inicial (salvo neste aparelho)
+  const [layoutPainel, setLayoutPainel] = useState<'corporativo' | 'classico'>(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem('aprendendocomamor_layout_painel') === 'classico' ? 'classico' : 'corporativo';
+    } catch {
+      return 'corporativo';
+    }
+  });
+  const trocarLayoutPainel = (layout: 'corporativo' | 'classico') => {
+    setLayoutPainel(layout);
+    try {
+      localStorage.setItem('aprendendocomamor_layout_painel', layout);
+    } catch {
+      /* sem armazenamento local */
+    }
+  };
+
   const handleOpenRecibo = (mensalidade: Mensalidade, student: Student) => {
     setReceiptForPrint({ mensalidade, student });
   };
@@ -254,13 +272,36 @@ function MainApp() {
         )}
 
         {currentRole !== 'responsavel' && activeTab === 'dashboard' && (
-          <DashboardView
-            onNavigateTab={handleSelectTab}
-            onOpenNovoAluno={handleOpenNovoAluno}
-            onSelectStudent={setSelectedStudentForDetails}
-            onOpenBaixa={handleOpenBaixa}
-            onOpenRecibo={handleOpenRecibo}
-          />
+          <>
+            {/* Layout do painel (teste local): corporativo para Diretoria/Secretaria, com opção de voltar ao clássico */}
+            {['diretoria', 'secretaria'].includes(currentRole) && (
+              <div className="flex justify-end -mb-2">
+                <button
+                  type="button"
+                  onClick={() => trocarLayoutPainel(layoutPainel === 'corporativo' ? 'classico' : 'corporativo')}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 underline underline-offset-2"
+                >
+                  {layoutPainel === 'corporativo' ? 'Ver layout clássico (com mural de avisos)' : 'Experimentar layout corporativo'}
+                </button>
+              </div>
+            )}
+            {['diretoria', 'secretaria'].includes(currentRole) && layoutPainel === 'corporativo' ? (
+              <DashboardCorporativoView
+                onNavigateTab={handleSelectTab}
+                onOpenNovoAluno={handleOpenNovoAluno}
+                onSelectStudent={setSelectedStudentForDetails}
+                onOpenRecibo={handleOpenRecibo}
+              />
+            ) : (
+              <DashboardView
+                onNavigateTab={handleSelectTab}
+                onOpenNovoAluno={handleOpenNovoAluno}
+                onSelectStudent={setSelectedStudentForDetails}
+                onOpenBaixa={handleOpenBaixa}
+                onOpenRecibo={handleOpenRecibo}
+              />
+            )}
+          </>
         )}
 
         {currentRole !== 'responsavel' && activeTab === 'alunos' && ['diretoria', 'secretaria'].includes(currentRole) && (
@@ -318,6 +359,7 @@ function MainApp() {
 
       {/* Modais de Operação */}
       <ModalNovoAluno
+        key={isNovoAlunoModalOpen ? `aluno-${studentToEdit?.id ?? 'novo'}` : 'aluno-fechado'}
         isOpen={isNovoAlunoModalOpen}
         onClose={() => setIsNovoAlunoModalOpen(false)}
         onSave={handleSaveStudent}
@@ -327,6 +369,7 @@ function MainApp() {
       />
 
       <ModalDetalhesAluno
+        key={selectedStudentForDetails?.id ?? 'detalhes-fechado'}
         isOpen={!!selectedStudentForDetails}
         onClose={() => setSelectedStudentForDetails(null)}
         student={selectedStudentForDetails}
@@ -343,6 +386,7 @@ function MainApp() {
       />
 
       <ModalBaixaMensalidade
+        key={baixaModalOpen ? `baixa-${mensalidadeToPay?.id}` : 'baixa-fechada'}
         isOpen={baixaModalOpen}
         onClose={() => setBaixaModalOpen(false)}
         mensalidade={mensalidadeToPay}

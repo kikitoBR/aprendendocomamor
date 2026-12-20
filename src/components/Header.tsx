@@ -25,7 +25,10 @@ import {
   Menu,
   X,
   Check,
+  Moon,
+  Sun,
 } from 'lucide-react';
+import { useTema } from '@/utils/useTema';
 
 interface HeaderProps {
   activeTab: string;
@@ -61,6 +64,8 @@ const PERFIS: { id: PerfilUsuario; label: string; icon: React.ElementType; ativo
 
 export const Header: React.FC<HeaderProps> = ({ activeTab, onSelectTab, onOpenNovoAluno }) => {
   const { currentRole, setCurrentRole, dbConnected } = useSchool();
+  const { tema, alternarTema } = useTema();
+  const escuro = tema === 'escuro';
   const [menuAberto, setMenuAberto] = useState(false);
 
   const visibleNavItems = NAV_ITEMS.filter((item) => item.roles.includes(currentRole));
@@ -204,6 +209,25 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onSelectTab, onOpenNo
               })}
             </nav>
 
+            {/* Tema claro / escuro */}
+            <div className="mx-4 mt-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={escuro}
+                onClick={alternarTema}
+                className="w-full flex items-center gap-3 rounded-2xl border border-slate-200 px-3 min-h-[52px] text-left"
+              >
+                <span className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                  {escuro ? <Moon className="w-[18px] h-[18px]" /> : <Sun className="w-[18px] h-[18px]" />}
+                </span>
+                <span className="flex-1 text-sm font-bold text-slate-700">Tema escuro</span>
+                <span className={`relative w-11 h-6 rounded-full transition ${escuro ? 'bg-orange-500' : 'bg-slate-300'}`} aria-hidden>
+                  <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${escuro ? 'left-[22px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+            </div>
+
             {/* Perfil de acesso (modo de teste até existir login) e status */}
             <div className="mx-4 mt-2 rounded-2xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
               <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Perfil de acesso (teste)</p>
@@ -265,6 +289,16 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onSelectTab, onOpenNo
                 );
               })}
             </div>
+
+            <button
+              type="button"
+              onClick={alternarTema}
+              aria-label={escuro ? 'Usar tema claro' : 'Usar tema escuro'}
+              title={escuro ? 'Tema claro' : 'Tema escuro'}
+              className="w-9 h-9 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0"
+            >
+              {escuro ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
 
             <span className="hidden lg:inline-flex">{statusBanco}</span>
 

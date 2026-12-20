@@ -50,6 +50,9 @@ export const FolhaPrevia: React.FC<Props> = ({ larguraMm = 210, children }) => {
         ref={folhaRef}
         className="folha-previa"
         style={{
+          // flow-root: as margens do documento (ex.: my-8 do recibo) entram na altura medida.
+          // Sem isso elas "vazavam" para fora da folha e o fim do documento era cortado.
+          display: 'flow-root',
           width: `${larguraMm}mm`,
           transform: `scale(${layout.escala})`,
           transformOrigin: 'top left',

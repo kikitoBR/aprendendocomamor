@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { listarBoletins } from '@/lib/boletins';
-import { garantirColunaFamilia } from '@/lib/familias';
+import { garantirColunaFamilia, garantirColunaArquivamento } from '@/lib/familias';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +23,7 @@ export async function GET() {
       }),
       // Migração automática da coluna familiaId (usada nas gravações); não bloqueia a leitura
       garantirColunaFamilia().catch((err) => console.error('Erro ao garantir coluna familiaId:', err)),
+      garantirColunaArquivamento().catch((err) => console.error('Erro ao garantir coluna arquivamento:', err)),
     ]);
 
     // 1. Configuração
@@ -94,6 +95,14 @@ export async function GET() {
       diaVencimentoPadrao: Number(s.diaVencimentoPadrao) || 10,
       descontoPadrao: Number(s.descontoPadrao) || 0,
       familiaId: s.familiaId || undefined,
+      arquivamento: (() => {
+        if (!s.arquivamento) return undefined;
+        try {
+          return typeof s.arquivamento === 'string' ? JSON.parse(s.arquivamento) : s.arquivamento;
+        } catch {
+          return undefined;
+        }
+      })(),
       createdAt: s.createdAt || '',
       updatedAt: s.updatedAt || '',
     }));

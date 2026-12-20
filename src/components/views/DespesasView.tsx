@@ -5,26 +5,8 @@ import { useSchool } from '@/context/SchoolContext';
 import { Despesa, CategoriaDespesa } from '@/types';
 import { formatarMoeda, formatarDataBR, mesesAno, dataLocalISO } from '@/utils/helpers';
 import * as XLSX from 'xlsx';
-import {
-  TrendingDown,
-  TrendingUp,
-  DollarSign,
-  Plus,
-  Download,
-  CheckCircle,
-  Clock,
-  Trash2,
-  Edit,
-  X,
-  Building,
-  Zap,
-  Droplet,
-  Wifi,
-  Users,
-  Briefcase,
-  Receipt,
-  Sparkles,
-} from 'lucide-react';
+import { TrendingDown, TrendingUp, DollarSign, Plus, Download, CheckCircle, Clock, Trash2, Edit, X } from 'lucide-react';
+import { corp, PaginaCabecalho, Botao, BotaoIcone, Selo, Indicador, Segmentado, Vazio } from '@/components/ui/corp';
 
 import { ModalConfirmacao } from '@/components/modals/ModalConfirmacao';
 
@@ -39,14 +21,18 @@ export const DespesasView: React.FC = () => {
   const [descricao, setDescricao] = useState('');
   const [categoria, setCategoria] = useState<CategoriaDespesa>('Contas de Luz');
   const [valor, setValor] = useState<number | string>(200);
-  const [dataVencimento, setDataVencimento] = useState('2026-02-15');
+  const [dataVencimento, setDataVencimento] = useState(dataLocalISO());
   const [status, setStatus] = useState<'Pago' | 'Pendente'>('Pendente');
 
   const listaMeses = mesesAno();
+  // Ano de referência (antes fixo em 2026 em vários pontos)
+  const anoAtivo = Number(config.anoLetivoAtivo) || new Date().getFullYear();
+  const [anoSelecionado, setAnoSelecionado] = useState<number>(anoAtivo);
+  const anosDisponiveis = [...new Set([anoAtivo, ...despesas.map((d) => d.ano)])].filter(Boolean).sort((a, b) => a - b);
 
   // Filtrar despesas e mensalidades do mês
-  const despesasDoMes = despesas.filter((d) => d.mesIndex === mesSelecionado && d.ano === 2026);
-  const mensalidadesDoMes = mensalidades.filter((m) => m.mesIndex === mesSelecionado && m.ano === 2026);
+  const despesasDoMes = despesas.filter((d) => d.mesIndex === mesSelecionado && d.ano === anoSelecionado);
+  const mensalidadesDoMes = mensalidades.filter((m) => m.mesIndex === mesSelecionado && m.ano === anoSelecionado);
 
   // DRE Cálculos
   const totalEntradas = mensalidadesDoMes
@@ -92,7 +78,7 @@ export const DespesasView: React.FC = () => {
       setDescricao('');
       setCategoria('Contas de Luz');
       setValor(200);
-      setDataVencimento(`2026-${String(mesSelecionado).padStart(2, '0')}-15`);
+      setDataVencimento(`${anoSelecionado}-${String(mesSelecionado).padStart(2, '0')}-15`);
       setStatus('Pendente');
     }
     setModalNovaDespesa(true);
@@ -118,9 +104,9 @@ export const DespesasView: React.FC = () => {
         descricao,
         categoria,
         valor: Number(valor),
-        mesReferencia: `${mesNome} / 2026`,
+        mesReferencia: `${mesNome} / ${anoSelecionado}`,
         mesIndex: mesSelecionado,
-        ano: 2026,
+        ano: anoSelecionado,
         dataVencimento,
         dataPagamento: status === 'Pago' ? dataLocalISO() : undefined,
         status,
@@ -144,387 +130,205 @@ export const DespesasView: React.FC = () => {
     const worksheet = XLSX.utils.json_to_sheet(dados);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Despesas');
-    XLSX.writeFile(workbook, `despesas_aprendendo_com_amor_${mesSelecionado}_2026.xlsx`);
+    XLSX.writeFile(workbook, `despesas_aprendendo_com_amor_${mesSelecionado}_${anoSelecionado}.xlsx`);
   };
 
+  const nomeMes = listaMeses.find((m) => m.index === mesSelecionado)?.nome || '';
+  const despesasAPagar = totalSaidasGeral - totalSaidasPagas;
+  const porCategoria = Object.entries(
+    despesasDoMes.reduce<Record<string, number>>((acc, d) => ({ ...acc, [d.categoria]: (acc[d.categoria] || 0) + d.valor }), {})
+  ).sort((a, b) => b[1] - a[1]);
+  const maiorCategoria = porCategoria[0]?.[1] || 1;
+  const hoje = dataLocalISO();
+  const ordenadas = [...despesasDoMes].sort((a, b) => Number(a.status === 'Pago') - Number(b.status === 'Pago') || (a.dataVencimento || '').localeCompare(b.dataVencimento || ''));
+  const seloDespesa = (d: Despesa) =>
+    d.status === 'Pago' ? <Selo tom="sucesso">Pago</Selo> : d.dataVencimento && d.dataVencimento < hoje ? <Selo tom="perigo">Vencida</Selo> : <Selo tom="atencao">A pagar</Selo>;
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Controle de Despesas & DRE Escolar
-          </h1>
-          <p className="text-slate-500 text-xs mt-0.5">
-            Demonstrativo de Resultados: Entradas das mensalidades vs Saídas operacionais (Luz, Água, Folha, Aluguel, Impostos).
-          </p>
+    <div className={corp.pagina}>
+      <PaginaCabecalho
+        titulo="Despesas"
+        subtitulo="Resultado do mês: mensalidades recebidas menos despesas pagas"
+        acoes={
+          <>
+            <Botao icone={Download} onClick={exportarDespesasExcel}>Exportar Excel</Botao>
+            <Botao variante="primario" icone={Plus} onClick={() => handleOpenModal()}>Lançar despesa</Botao>
+          </>
+        }
+      />
+
+      {/* Período */}
+      <div className={`${corp.cartao} p-3 space-y-2`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className={corp.legenda}>Período</span>
+          <select value={anoSelecionado} onChange={(e) => setAnoSelecionado(Number(e.target.value))} aria-label="Ano"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+            {anosDisponiveis.map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={exportarDespesasExcel}
-            className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl text-xs transition"
-          >
-            <Download className="w-4 h-4" />
-            Exportar Excel
-          </button>
-
-          <button
-            onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-black px-4 py-2.5 rounded-xl text-xs shadow-md shadow-rose-500/20 transition transform active:scale-95"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            Lançar Despesa
-          </button>
+        <div role="group" aria-label="Mês" className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+          {listaMeses.map((m) => (
+            <button key={m.index} type="button" aria-pressed={mesSelecionado === m.index} onClick={() => setMesSelecionado(m.index)}
+              className={`rounded-lg border min-h-[36px] text-xs font-semibold ${mesSelecionado === m.index ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+              {m.nome.slice(0, 3)}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Seletor de Meses */}
-      <div className="bg-white rounded-3xl p-3 border border-slate-100 shadow-sm grid grid-cols-4 sm:grid-cols-6 md:flex md:items-center gap-1.5 md:overflow-x-auto">
-        {listaMeses.map((m) => (
-
-          <button
-            key={m.index}
-            onClick={() => setMesSelecionado(m.index)}
-            className={`px-2 md:px-4 py-2 rounded-2xl text-xs font-bold shrink-0 transition ${
-              mesSelecionado === m.index
-                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/20'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <span className="md:hidden">{m.nome.slice(0, 3)}</span>
-            <span className="hidden md:inline">{m.nome}</span>
-          </button>
-        ))}
+      {/* Resultado do mês */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Indicador rotulo="Entradas" valor={formatarMoeda(totalEntradas)} tom="bom" icone={TrendingUp}
+          sub={`${mensalidadesDoMes.filter((m) => m.status === 'Pago').length} mensalidades pagas`} />
+        <Indicador rotulo="Despesas pagas" valor={formatarMoeda(totalSaidasPagas)} icone={TrendingDown}
+          sub={`de ${formatarMoeda(totalSaidasGeral)} previstas`} />
+        <Indicador rotulo="A pagar" valor={formatarMoeda(despesasAPagar)} tom={despesasAPagar > 0 ? 'atencao' : 'neutro'} icone={Clock}
+          sub={`${despesasDoMes.filter((d) => d.status !== 'Pago').length} conta(s) em aberto`} />
+        <Indicador rotulo="Resultado" valor={formatarMoeda(saldoLiquido)} tom={saldoLiquido >= 0 ? 'bom' : 'ruim'} icone={DollarSign}
+          sub={saldoLiquido >= 0 ? 'Entradas − despesas pagas' : 'Despesas superaram as entradas'} />
       </div>
 
-      {/* DRE Cards de Balanço Mensal */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Entradas */}
-        <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">
-              (+) Entradas (Mensalidades Pagas)
-            </span>
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Lista de despesas */}
+        <section className={`${corp.cartao} lg:col-span-8 overflow-hidden`}>
+          <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
+            <div>
+              <h2 className={corp.tituloSecao}>Despesas de {nomeMes} de {anoSelecionado}</h2>
+              <p className="text-[11px] text-slate-500">{despesasDoMes.length} lançamento(s) • total {formatarMoeda(totalSaidasGeral)}</p>
             </div>
-          </div>
-          <div className="mt-3 text-2xl font-black text-emerald-700 font-mono">
-            {formatarMoeda(totalEntradas)}
-          </div>
-          <span className="text-[11px] text-emerald-800 mt-1 block">
-            {mensalidadesDoMes.filter((m) => m.status === 'Pago').length} pagamentos confirmados
-          </span>
-        </div>
+          </header>
 
-        {/* Saídas */}
-        <div className="bg-rose-50 border border-rose-200 rounded-3xl p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-rose-800 uppercase tracking-wider">
-              (-) Saídas (Despesas Operacionais)
-            </span>
-            <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
-              <TrendingDown className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3 text-2xl font-black text-rose-700 font-mono">
-            {formatarMoeda(totalSaidasPagas)}
-          </div>
-          <span className="text-[11px] text-rose-800 mt-1 block">
-            Total Previsto no Mês: {formatarMoeda(totalSaidasGeral)}
-          </span>
-        </div>
-
-        {/* Saldo Líquido */}
-        <div
-          className={`rounded-3xl p-6 shadow-sm border ${
-            saldoLiquido >= 0
-              ? 'bg-slate-900 text-white border-slate-800'
-              : 'bg-red-500 text-white border-red-600'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
-              (=) Lucro Líquido / Saldo Real
-            </span>
-            <Sparkles className="w-5 h-5 text-amber-400" />
-          </div>
-          <div className="mt-3 text-3xl font-black font-mono">
-            {formatarMoeda(saldoLiquido)}
-          </div>
-          <span className="text-[11px] text-slate-300 mt-1 block">
-            {saldoLiquido >= 0 ? 'Resultado Operacional Positivo 🚀' : 'Atenção: Despesas superaram receitas'}
-          </span>
-        </div>
-      </div>
-
-      {/* Tabela de Despesas Detalhadas */}
-      <div className="bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-sm">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-rose-500" />
-            Extrato de Despesas Operacionais ({despesasDoMes.length} itens)
-          </h3>
-          <span className="text-xs text-slate-500">
-            Total: <strong>{formatarMoeda(totalSaidasGeral)}</strong>
-          </span>
-        </div>
-
-        {/* Visualização em Cards (Mobile < md) */}
-        <div className="block md:hidden divide-y divide-slate-100">
           {despesasDoMes.length === 0 ? (
-            <div className="p-8 text-center text-slate-400">
-              <p className="font-bold text-slate-700 text-sm">Nenhuma despesa neste mês</p>
-            </div>
+            <Vazio titulo="Nenhuma despesa neste mês" acao={<Botao compacto icone={Plus} onClick={() => handleOpenModal()}>Lançar despesa</Botao>} />
           ) : (
-            despesasDoMes.map((d) => (
-              <div key={`mob-${d.id}`} className="p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-xs text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg truncate">
-                    {d.categoria}
-                  </span>
-                  <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase shrink-0 ${
-                      d.status === 'Pago'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        : 'bg-amber-100 text-amber-800 border border-amber-200'
-                    }`}
-                  >
-                    {d.status === 'Pago' ? 'Pago' : 'Pendente'}
-                  </span>
-                </div>
-
-                <p className="text-xs text-slate-600 font-medium">{d.descricao}</p>
-
-                <div className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-xl">
-                  <div>
-                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Vencimento</span>
-                    <span className="text-slate-700 font-semibold">{formatarDataBR(d.dataVencimento)}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-slate-400 uppercase font-bold block">Valor</span>
-                    <span className="font-black font-mono text-rose-700 text-sm">{formatarMoeda(d.valor)}</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-1">
-                  {d.status !== 'Pago' && (
-                    <button
-                      onClick={() => pagarDespesa(d.id)}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 px-3 rounded-xl font-bold text-xs transition shadow-xs flex items-center justify-center gap-1"
-                    >
-                      <CheckCircle className="w-3.5 h-3.5" />
-                      <span>Dar Baixa (Pagar)</span>
-                    </button>
-                  )}
-
-                  <button
-                    onClick={() => handleOpenModal(d)}
-                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition"
-                    title="Editar"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    onClick={() => setDespesaToDelete(d)}
-                    className="p-2 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl transition"
-                    title="Excluir Despesa"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Visualização em Tabela (Desktop >= md) */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-100 text-slate-700 uppercase text-[10px] font-bold border-b border-slate-200">
-              <tr>
-                <th className="p-3.5">Categoria</th>
-                <th className="p-3.5">Descrição</th>
-                <th className="p-3.5">Vencimento</th>
-                <th className="p-3.5">Valor (R$)</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {despesasDoMes.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-50 transition">
-                  <td className="p-3.5 font-bold text-slate-900">{d.categoria}</td>
-                  <td className="p-3.5 text-slate-600">{d.descricao}</td>
-                  <td className="p-3.5 text-slate-700 font-medium">{formatarDataBR(d.dataVencimento)}</td>
-                  <td className="p-3.5 font-black font-mono text-rose-700 text-sm">{formatarMoeda(d.valor)}</td>
-                  <td className="p-3.5">
-                    <span
-                      className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
-                        d.status === 'Pago'
-                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                          : 'bg-amber-100 text-amber-800 border border-amber-200'
-                      }`}
-                    >
-                      {d.status === 'Pago' ? 'Pago' : 'Pendente'}
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {d.status !== 'Pago' ? (
-                        <button
-                          onClick={() => pagarDespesa(d.id)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg font-bold text-[11px] transition shadow-xs"
-                        >
-                          Pagar
-                        </button>
-                      ) : (
-                        <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md">
-                          Quitado
-                        </span>
-                      )}
-
-                      <button
-                        onClick={() => handleOpenModal(d)}
-                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg transition"
-                        title="Editar"
-                      >
-                        <Edit className="w-3.5 h-3.5" />
-                      </button>
-
-                      <button
-                        onClick={() => setDespesaToDelete(d)}
-                        className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition"
-                        title="Excluir Despesa"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+            <>
+              {/* Celular */}
+              <ul className={`md:hidden ${corp.divisor}`}>
+                {ordenadas.map((d) => (
+                  <li key={`mob-${d.id}`} className="px-3 py-3 space-y-2">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-slate-900">{d.descricao}</p>
+                        <p className="text-[11px] text-slate-500">{d.categoria} • vence {formatarDataBR(d.dataVencimento)}</p>
+                      </div>
+                      <div className="text-right shrink-0 space-y-1">
+                        <p className="text-sm font-semibold tabular-nums text-slate-900">{formatarMoeda(d.valor)}</p>
+                        {seloDespesa(d)}
+                      </div>
                     </div>
-                  </td>
-                </tr>
+                    <div className={`flex items-center gap-2 ${d.status === 'Pago' ? 'justify-end -mt-1' : ''}`}>
+                      {d.status !== 'Pago' && <Botao icone={CheckCircle} className="flex-1" onClick={() => pagarDespesa(d.id)}>Marcar como paga</Botao>}
+                      <BotaoIcone icone={Edit} rotulo="Editar despesa" className="w-10 h-10" onClick={() => handleOpenModal(d)} />
+                      <BotaoIcone icone={Trash2} rotulo="Excluir despesa" tom="perigo" className="w-10 h-10" onClick={() => setDespesaToDelete(d)} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Desktop */}
+              <table className="hidden md:table w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr>
+                    <th className={corp.th}>Descrição</th>
+                    <th className={corp.th}>Vencimento</th>
+                    <th className={`${corp.th} text-right`}>Valor</th>
+                    <th className={corp.th}>Situação</th>
+                    <th className={`${corp.th} text-right`}>Ações</th>
+                  </tr>
+                </thead>
+                <tbody className={corp.divisor}>
+                  {ordenadas.map((d) => (
+                    <tr key={d.id} className="hover:bg-slate-50">
+                      <td className={corp.td}>
+                        <span className="block font-medium text-slate-900">{d.descricao}</span>
+                        <span className="block text-[11px] text-slate-500">{d.categoria}</span>
+                      </td>
+                      <td className={`${corp.td} tabular-nums text-slate-700`}>{formatarDataBR(d.dataVencimento)}</td>
+                      <td className={`${corp.td} text-right font-semibold tabular-nums text-slate-900`}>{formatarMoeda(d.valor)}</td>
+                      <td className={corp.td}>{seloDespesa(d)}</td>
+                      <td className={corp.td}>
+                        <div className="flex items-center justify-end gap-1">
+                          {d.status !== 'Pago' && <Botao compacto icone={CheckCircle} onClick={() => pagarDespesa(d.id)}>Pagar</Botao>}
+                          <BotaoIcone icone={Edit} rotulo="Editar despesa" onClick={() => handleOpenModal(d)} />
+                          <BotaoIcone icone={Trash2} rotulo="Excluir despesa" tom="perigo" onClick={() => setDespesaToDelete(d)} />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </section>
+
+        {/* Por categoria */}
+        <section className={`${corp.cartao} lg:col-span-4 overflow-hidden h-fit`}>
+          <header className="px-4 py-3 border-b border-slate-200">
+            <h2 className={corp.tituloSecao}>Por categoria</h2>
+          </header>
+          {porCategoria.length === 0 ? (
+            <p className="px-4 py-5 text-xs text-slate-500">Sem despesas no período.</p>
+          ) : (
+            <ul className="px-4 py-3 space-y-3">
+              {porCategoria.map(([cat, total]) => (
+                <li key={cat} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-700 truncate">{cat}</span>
+                    <span className="tabular-nums font-semibold text-slate-900 shrink-0">{formatarMoeda(total)}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div className="h-full bg-slate-900 rounded-full" style={{ width: `${(total / maiorCategoria) * 100}%` }} />
+                  </div>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </ul>
+          )}
+        </section>
       </div>
 
-      {/* Modal Lançar / Editar Despesa */}
+      {/* Janela lançar / editar despesa */}
       {modalNovaDespesa && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-100 animate-in fade-in zoom-in duration-200">
-            <div className="bg-gradient-to-r from-rose-600 to-red-600 p-6 text-white flex items-center justify-between">
-              <h3 className="text-lg font-black tracking-tight">
-                {despesaEmEdicao ? 'Editar Despesa' : 'Lançar Nova Despesa'}
-              </h3>
-              <button
-                onClick={() => setModalNovaDespesa(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="titulo-despesa">
+          <button type="button" aria-label="Fechar" className="absolute inset-0 bg-slate-900/50" onClick={() => setModalNovaDespesa(false)} />
+          <div className="relative w-full sm:max-w-md max-h-[92dvh] overflow-y-auto bg-white rounded-t-2xl sm:rounded-xl shadow-2xl border border-slate-200">
+            <div className="sticky top-0 bg-white flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <h3 id="titulo-despesa" className="text-base font-semibold text-slate-900">{despesaEmEdicao ? 'Editar despesa' : 'Lançar despesa'}</h3>
+              <BotaoIcone icone={X} rotulo="Fechar" onClick={() => setModalNovaDespesa(false)} />
             </div>
-
-            <form onSubmit={handleSalvarDespesa} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Categoria *
-                </label>
-                <select
-                  value={categoria}
-                  onChange={(e) => setCategoria(e.target.value as CategoriaDespesa)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
-                >
-                  {categoriasLista.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
+            <form onSubmit={handleSalvarDespesa} className="px-5 py-4 space-y-4">
+              <label className="block">
+                <span className={`${corp.legenda} block mb-1`}>Categoria</span>
+                <select value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaDespesa)} className={corp.campo}>
+                  {categoriasLista.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Descrição da Conta / Despesa *
+              </label>
+              <label className="block">
+                <span className={`${corp.legenda} block mb-1`}>Descrição</span>
+                <input type="text" required placeholder="Ex.: Conta de luz de março" value={descricao} onChange={(e) => setDescricao(e.target.value)} className={corp.campo} />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className={`${corp.legenda} block mb-1`}>Valor (R$)</span>
+                  <input type="number" step="0.01" min="0" inputMode="decimal" required value={valor} onChange={(e) => setValor(e.target.value)} className={`${corp.campo} tabular-nums`} />
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ex: Enel Luz do mês, Compra de materiais..."
-                  value={descricao}
-                  onChange={(e) => setDescricao(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium"
+                <label className="block">
+                  <span className={`${corp.legenda} block mb-1`}>Vencimento</span>
+                  <input type="date" value={dataVencimento} onChange={(e) => setDataVencimento(e.target.value)} className={corp.campo} />
+                </label>
+              </div>
+              <div>
+                <span className={`${corp.legenda} block mb-1`}>Situação</span>
+                <Segmentado<'Pendente' | 'Pago'>
+                  rotulo="Situação do pagamento"
+                  valor={status}
+                  onChange={setStatus}
+                  className="grid grid-cols-2"
+                  opcoes={[{ valor: 'Pendente', rotulo: 'A pagar' }, { valor: 'Pago', rotulo: 'Já paga' }]}
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Valor (R$) *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={valor}
-                    onChange={(e) => setValor(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-rose-700 font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Vencimento</label>
-                  <input
-                    type="date"
-                    value={dataVencimento}
-                    onChange={(e) => setDataVencimento(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Status do Pagamento</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setStatus('Pendente')}
-                    className={`py-2 rounded-xl text-xs font-bold transition border ${
-                      status === 'Pendente'
-                        ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200'
-                    }`}
-                  >
-                    Pendente
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStatus('Pago')}
-                    className={`py-2 rounded-xl text-xs font-bold transition border ${
-                      status === 'Pago'
-                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                        : 'bg-slate-50 text-slate-600 border-slate-200'
-                    }`}
-                  >
-                    Já Pago
-                  </button>
-                </div>
-              </div>
-
-              <div className="border-t border-slate-200 pt-4 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setModalNovaDespesa(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-md transition"
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  Salvar Despesa
-                </button>
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+                <Botao onClick={() => setModalNovaDespesa(false)}>Cancelar</Botao>
+                <Botao type="submit" variante="primario" icone={CheckCircle}>Salvar</Botao>
               </div>
             </form>
           </div>
