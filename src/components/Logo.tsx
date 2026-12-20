@@ -29,7 +29,7 @@ export const Logo: React.FC<LogoProps> = ({
         <img
           src="/logo.svg"
           alt="Escola Aprendendo com Amor"
-          className={`${heightClasses[size]} w-auto object-contain transition-transform duration-300 hover:scale-[1.03] drop-shadow-xs`}
+          className={`logo-escola ${heightClasses[size]} w-auto object-contain transition-transform duration-300 hover:scale-[1.03] drop-shadow-xs`}
           style={{ imageRendering: 'crisp-edges' }}
         />
       </div>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { SCRIPT_TEMA_INICIAL } from '@/utils/temaScript';
 import { Outfit } from 'next/font/google';
 import './globals.css';
 
@@ -93,8 +94,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={outfit.variable}>
+    <html lang="pt-BR" className={outfit.variable} suppressHydrationWarning>
       <head>
+        {/* Aplica o tema (claro/escuro) antes da pintura */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA_INICIAL }} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
         <link rel="shortcut icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/favicon.svg" />
