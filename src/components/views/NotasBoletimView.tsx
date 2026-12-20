@@ -2,28 +2,11 @@
 
 import React, { useState, useMemo } from 'react';
 import { useSchool } from '@/context/SchoolContext';
-import { Student, Turma, BoletimAluno, Bimestre, DISCIPLINAS_FUNDAMENTAL_PADRAO, NotaItem } from '@/types';
+import { Student, BoletimAluno, Bimestre, DISCIPLINAS_FUNDAMENTAL_PADRAO } from '@/types';
 import { normalizarTexto } from '@/utils/helpers';
 import { useEhCelular } from '@/utils/useEhCelular';
-import {
-  GraduationCap,
-  Award,
-  Search,
-  Printer,
-  Save,
-  CheckCircle2,
-  AlertCircle,
-  Clock,
-  BookOpen,
-  Filter,
-  Users,
-  Sparkles,
-  ChevronDown,
-  Info,
-  LayoutGrid,
-  Table as TableIcon,
-  HelpCircle,
-} from 'lucide-react';
+import { Award, Search, Printer, Save, CheckCircle2, AlertCircle, Users } from 'lucide-react';
+import { corp, PaginaCabecalho, Botao, BotaoIcone, Selo, Cartao, Vazio, Avatar, Indicador, Segmentado } from '@/components/ui/corp';
 
 interface NotasBoletimViewProps {
   onPrintBoletim: (student: Student, boletim: BoletimAluno | null) => void;
@@ -35,9 +18,7 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
     turmas,
     boletins,
     config,
-    currentRole,
     salvarNotaAluno,
-    salvarBoletimCompleto,
     notify,
   } = useSchool();
 
@@ -57,10 +38,8 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
     turmasFundamental[0]?.id || ''
   );
   const [selectedBimestre, setSelectedBimestre] = useState<Bimestre>(1);
-  const [layoutMode, setLayoutMode] = useState<'tabela' | 'cards'>('tabela');
-  // No celular sempre em cartões: a planilha exigiria rolagem lateral
+  // No celular, cartões por aluno: a planilha exigiria rolagem lateral
   const ehCelular = useEhCelular();
-  const layoutEfetivo = ehCelular ? 'cards' : layoutMode;
   const [selectedDisciplina, setSelectedDisciplina] = useState<string>('todas');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -127,10 +106,10 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
     rawValue: string
   ) => {
     // Normalizar vírgula para ponto
-    let formatted = rawValue.replace(',', '.');
+    let formatted = rawValue.trim().replace(',', '.');
+    // Aceita só números com até 1 casa decimal (ex.: 7, 7.5, 10)
+    if (!/^\d{0,2}(\.\d?)?$/.test(formatted)) return;
     const num = parseFloat(formatted);
-
-    if (formatted !== '' && isNaN(num)) return;
     if (num > 10.0) formatted = '10.0';
     if (num < 0) formatted = '0.0';
 
@@ -174,9 +153,12 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
     disciplina: string,
     bimestre: Bimestre
   ) => {
+    // Só grava se o campo foi editado (passar pelo campo não gera escrita no banco)
+    if (localNotas[alunoId]?.[disciplina]?.[`b${bimestre}` as 'b1'] === undefined) return;
     const raw = getValorNota(alunoId, disciplina, bimestre);
     const faltasRaw = getFaltasNota(alunoId, disciplina);
-    const num = raw === '' ? null : parseFloat(raw);
+    const lido = parseFloat(raw);
+    const num = raw === '' || isNaN(lido) ? null : lido;
     const faltas = faltasRaw === '' ? 0 : parseInt(faltasRaw, 10);
 
     salvarNotaAluno(alunoId, disciplina, bimestre, num, faltas);
@@ -184,7 +166,6 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
 
   // Salvar todas as notas preenchidas da tela
   const handleSalvarTodas = () => {
-    let totalSalvas = 0;
     alunosDaTurma.forEach((aluno) => {
       const disciplinasParaSalvar =
         selectedDisciplina === 'todas'
@@ -194,12 +175,12 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
       disciplinasParaSalvar.forEach((disc) => {
         const raw = getValorNota(aluno.id, disc, selectedBimestre);
         const faltasRaw = getFaltasNota(aluno.id, disc);
-        const num = raw === '' ? null : parseFloat(raw);
+        const lido = parseFloat(raw);
+        const num = raw === '' || isNaN(lido) ? null : lido;
         const faltas = faltasRaw === '' ? 0 : parseInt(faltasRaw, 10);
 
         if (num !== null) {
           salvarNotaAluno(aluno.id, disc, selectedBimestre, num, faltas);
-          totalSalvas++;
         }
       });
     });
@@ -245,508 +226,235 @@ export const NotasBoletimView: React.FC<NotasBoletimViewProps> = ({ onPrintBolet
     return [selectedDisciplina];
   }, [selectedDisciplina]);
 
+  const ano = config.anoLetivoAtivo || '2026';
+  const boletimDe = (alunoId: string) => boletins.find((b) => b.alunoId === alunoId && b.anoLetivo === ano) || null;
+  const mediaDoAluno = (alunoId: string) => {
+    const notas = disciplinasExibidas
+      .map((d) => parseFloat(getValorNota(alunoId, d, selectedBimestre)))
+      .filter((n) => !isNaN(n));
+    return notas.length > 0 ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
+  };
+  const totalNotas = estatisticas.aprovados + estatisticas.recuperacao;
+  const textoBusca = searchQuery.trim();
+
   return (
-    <div className="space-y-6 pb-12 w-full max-w-full overflow-hidden">
-      
-      {/* Banner Principal / Cabeçalho */}
-      <div className="bg-gradient-to-r from-purple-900 via-indigo-800 to-purple-950 rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-80 h-80 bg-white/5 rounded-full blur-3xl pointer-events-none" />
+    <div className={corp.pagina}>
+      <PaginaCabecalho
+        titulo="Notas e boletim"
+        subtitulo={`Ensino Fundamental · ano letivo ${ano} · notas de 0 a 10, salvas ao sair do campo`}
+        acoes={
+          <Botao variante="primario" icone={Save} onClick={handleSalvarTodas} className="col-span-2 sm:col-span-1" disabled={alunosDaTurma.length === 0}>
+            Salvar notas
+          </Botao>
+        }
+      />
 
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 relative z-10">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-bold tracking-wide text-purple-100">
-              <Award className="w-3.5 h-3.5 text-amber-300" />
-              <span>Ensino Fundamental I • Rendimento & Notas</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight leading-tight">
-              Notas Escolares & Boletim Bimestral
-            </h1>
-            <p className="text-xs sm:text-sm text-purple-100/90 max-w-2xl leading-relaxed">
-              Lançamento e acompanhamento de notas do 1º ao 4º Bimestre (1º Ano em diante).
-              Cálculo automático de médias e emissão de boletins timbrados em A4.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 self-start md:self-center">
-            <span
-              className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shadow-xs border ${
-                currentRole === 'diretoria'
-                  ? 'bg-amber-400 text-amber-950 border-amber-300'
-                  : currentRole === 'secretaria'
-                  ? 'bg-emerald-400 text-emerald-950 border-emerald-300'
-                  : 'bg-white text-purple-950 border-white/40'
-              }`}
-            >
-              <span>
-                {currentRole === 'diretoria'
-                  ? '👑 Diretoria'
-                  : currentRole === 'secretaria'
-                  ? '📝 Secretaria'
-                  : '🎓 Professora'}
-              </span>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Cards de Métricas da Turma no Bimestre */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Alunos Turma
-            </span>
-            <span className="text-lg sm:text-2xl font-black text-slate-900">
-              {estatisticas.totalAlunos}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
-            <Award className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Média ({selectedBimestre}º Bim)
-            </span>
-            <span className="text-lg sm:text-2xl font-black text-orange-600">
-              {estatisticas.mediaGeral}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Notas ≥ 6,0
-            </span>
-            <span className="text-lg sm:text-2xl font-black text-emerald-700">
-              {estatisticas.aprovados}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border border-slate-100 shadow-sm flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <span className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-              Notas &lt; 6,0
-            </span>
-            <span className="text-lg sm:text-2xl font-black text-rose-700">
-              {estatisticas.recuperacao}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Barra de Filtros & Configuração do Lançamento */}
-      <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-100 shadow-sm space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
-          
-          {/* Seletor de Turma */}
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-              Turma do Fundamental:
-            </label>
-            <select
-              value={selectedTurmaId}
-              onChange={(e) => setSelectedTurmaId(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 text-slate-900 font-extrabold text-xs px-3.5 py-2.5 rounded-2xl focus:ring-2 focus:ring-purple-400 cursor-pointer"
-            >
+      {/* Filtros */}
+      <div className={`${corp.cartao} p-4 space-y-4`}>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="min-w-0">
+            <label htmlFor="notas-turma" className={`block mb-1.5 ${corp.legenda}`}>Turma</label>
+            <select id="notas-turma" value={selectedTurmaId} onChange={(e) => setSelectedTurmaId(e.target.value)} className={`${corp.campo} truncate`}>
               {turmasFundamental.length === 0 ? (
-                <option value="">Nenhuma turma do Ensino Fundamental I</option>
+                <option value="">Nenhuma turma do Ensino Fundamental</option>
               ) : (
                 turmasFundamental.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.nome} ({t.turno}) • Prof. {t.professorResponsavel || 'Regente'}
+                    {t.nome} ({t.turno}) · Prof. {(t.professorResponsavel || 'Regente').replace(/^prof(a|ª)?\.?\s+/i, '')}
                   </option>
                 ))
               )}
             </select>
           </div>
-
-          {/* Seletor de Bimestre */}
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-              Bimestre de Lançamento:
-            </label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {([1, 2, 3, 4] as Bimestre[]).map((bim) => (
-                <button
-                  key={bim}
-                  type="button"
-                  onClick={() => setSelectedBimestre(bim)}
-                  className={`py-2 rounded-xl text-xs font-black transition cursor-pointer ${
-                    selectedBimestre === bim
-                      ? 'bg-purple-700 text-white shadow-xs'
-                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  {bim}º Bim
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Seletor de Disciplina / Filtro */}
-          <div className="md:col-span-4 space-y-1">
-            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-              Componente Curricular:
-            </label>
-            <select
-              value={selectedDisciplina}
-              onChange={(e) => setSelectedDisciplina(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 text-slate-900 font-bold text-xs px-3.5 py-2.5 rounded-2xl focus:ring-2 focus:ring-purple-400 cursor-pointer"
-            >
-              <option value="todas">Todas as Disciplinas (Grade Completa)</option>
+          <div className="min-w-0">
+            <label htmlFor="notas-disc" className={`block mb-1.5 ${corp.legenda}`}>Disciplina</label>
+            <select id="notas-disc" value={selectedDisciplina} onChange={(e) => setSelectedDisciplina(e.target.value)} className={corp.campo}>
+              <option value="todas">Todas as disciplinas</option>
               {DISCIPLINAS_FUNDAMENTAL_PADRAO.map((disc) => (
-                <option key={disc} value={disc}>
-                  {disc}
-                </option>
+                <option key={disc} value={disc}>{disc}</option>
               ))}
             </select>
           </div>
-        </div>
-
-        {/* Barra de Busca, Alternador de Layout e Ações */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Buscar aluno por nome ou matrícula..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 text-slate-900 text-xs pl-10 pr-3.5 py-2.5 rounded-2xl focus:ring-2 focus:ring-purple-400"
+          <div className="min-w-0 md:col-span-2 lg:col-span-1">
+            <span className={`block mb-1.5 ${corp.legenda}`}>Bimestre</span>
+            <Segmentado
+              rotulo="Bimestre"
+              valor={selectedBimestre}
+              onChange={(v) => setSelectedBimestre(v)}
+              opcoes={([1, 2, 3, 4] as Bimestre[]).map((b) => ({ valor: b, rotulo: `${b}º bim.` }))}
+              className="grid grid-cols-4 [&>button]:min-h-[42px]"
             />
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Alternador de Layout (só tablet/desktop; no celular é sempre cartão) */}
-            <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setLayoutMode('tabela')}
-                className={`p-1.5 rounded-lg transition ${
-                  layoutMode === 'tabela' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="Modo Planilha / Tabela"
-              >
-                <TableIcon className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutMode('cards')}
-                className={`p-1.5 rounded-lg transition ${
-                  layoutMode === 'cards' ? 'bg-white text-purple-700 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-                title="Modo Cards (Celular / Tablet)"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-            </div>
-
-            <button
-              onClick={handleSalvarTodas}
-              className="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer"
-              title="Salvar todas as notas lançadas nesta tela"
-            >
-              <Save className="w-4 h-4" />
-              <span>Salvar Todas as Notas</span>
-            </button>
-          </div>
+        </div>
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            placeholder="Buscar aluno por nome ou matrícula"
+            aria-label="Buscar aluno"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={`${corp.campo} pl-9`}
+          />
         </div>
       </div>
 
-      {/* Grade de Lançamento de Notas */}
-      {alunosDaTurma.length > 0 ? (
-        layoutEfetivo === 'tabela' ? (
-          /* MODO TABELA: Com Coluna do Aluno e Ações Fixas (Sticky) */
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden space-y-2">
-            
-            {/* Cabeçalho da Tabela */}
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-50/70">
-              <div>
-                <h3 className="font-black text-xs sm:text-sm text-slate-900 uppercase">
-                  Planilha de Rendimento • {activeTurma?.nome} ({selectedBimestre}º Bimestre)
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Valores de 0.0 a 10.0 salvos automaticamente ao sair do campo.
-                </p>
-              </div>
+      {/* Indicadores */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Indicador rotulo="Alunos" valor={String(estatisticas.totalAlunos)} sub={activeTurma ? activeTurma.nome : '—'} icone={Users} />
+        <Indicador rotulo={`Média ${selectedBimestre}º bim.`} valor={estatisticas.mediaGeral === '-' ? '—' : estatisticas.mediaGeral.replace('.', ',')} sub="notas salvas da turma" icone={Award} />
+        <Indicador rotulo="Notas ≥ 6,0" valor={String(estatisticas.aprovados)} sub={totalNotas > 0 ? `${Math.round((estatisticas.aprovados / totalNotas) * 100)}% das notas` : 'nenhuma nota salva'} tom={estatisticas.aprovados > 0 ? 'bom' : 'neutro'} icone={CheckCircle2} />
+        <Indicador rotulo="Notas < 6,0" valor={String(estatisticas.recuperacao)} sub="precisam de apoio" tom={estatisticas.recuperacao > 0 ? 'ruim' : 'neutro'} icone={AlertCircle} />
+      </div>
 
-              <div className="flex items-center gap-2 text-xs flex-wrap">
-                <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 font-bold px-2 py-0.5 rounded-md border border-emerald-200 text-[10.5px]">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" /> ≥ 6.0 Aprovado
-                </span>
-                <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-800 font-bold px-2 py-0.5 rounded-md border border-rose-200 text-[10.5px]">
-                  <span className="w-2 h-2 rounded-full bg-rose-500" /> &lt; 6.0 Apoio
-                </span>
-              </div>
-            </div>
-
-            {/* Dica de Rolagem Horizontal */}
-            <div className="px-4 py-1.5 text-[11px] text-purple-700 bg-purple-50/60 flex items-center gap-1.5 border-b border-purple-100">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                Role horizontalmente para preencher todas as matérias. O nome do aluno permanece fixo à esquerda.
-              </span>
-            </div>
-
-            {/* Tabela com Scroll Responsivo e Coluna do Aluno Fixa */}
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-xs text-left border-collapse min-w-[950px]">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-700 uppercase text-[10.5px] font-black tracking-wider border-b border-slate-200">
-                    <th className="p-3 pl-4 w-56 sticky left-0 bg-slate-100 z-20 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.06)]">
-                      Aluno
-                    </th>
-                    {disciplinasExibidas.map((disc) => (
-                      <th key={disc} className="p-2.5 text-center min-w-[95px]">
-                        {disc}
-                      </th>
-                    ))}
-                    <th className="p-2.5 text-center w-24">Média Bim.</th>
-                    <th className="p-2.5 pr-4 text-center w-32 sticky right-0 bg-slate-100 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.06)]">
-                      Ações
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {alunosDaTurma.map((aluno, idx) => {
-                    const bol = boletins.find(
-                      (b) => b.alunoId === aluno.id && b.anoLetivo === (config.anoLetivoAtivo || '2026')
-                    );
-
-                    // Calcular Média do Bimestre deste Aluno
-                    const notasAlunoBim: number[] = [];
-                    disciplinasExibidas.forEach((d) => {
-                      const valStr = getValorNota(aluno.id, d, selectedBimestre);
-                      if (valStr !== '') {
-                        const n = parseFloat(valStr);
-                        if (!isNaN(n)) notasAlunoBim.push(n);
-                      }
-                    });
-
-                    const mediaBim =
-                      notasAlunoBim.length > 0
-                        ? (notasAlunoBim.reduce((a, b) => a + b, 0) / notasAlunoBim.length).toFixed(1)
-                        : '-';
-
-                    return (
-                      <tr key={aluno.id} className="hover:bg-slate-50/90 transition group">
-                        
-                        {/* Dados do Aluno (STICKY À ESQUERDA) */}
-                        <td className="p-3 pl-4 sticky left-0 bg-white group-hover:bg-slate-50 z-20 shadow-[3px_0_6px_-2px_rgba(0,0,0,0.06)]">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-xl bg-purple-100 text-purple-700 font-black text-xs flex items-center justify-center shrink-0">
-                              {aluno.nome.charAt(0)}
-                            </div>
-                            <div className="truncate max-w-[170px]">
-                              <span className="font-extrabold text-slate-900 block leading-tight truncate">
-                                {aluno.nome}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400">
-                                {aluno.matricula}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Inputs de Notas por Disciplina */}
-                        {disciplinasExibidas.map((disc) => {
-                          const val = getValorNota(aluno.id, disc, selectedBimestre);
-                          const numVal = parseFloat(val);
-                          const isAbaixo = val !== '' && !isNaN(numVal) && numVal < 6.0;
-
-                          return (
-                            <td key={disc} className="p-1.5 text-center">
-                              <input
-                                type="number"
-                                step="0.1"
-                                min="0"
-                                max="10"
-                                placeholder="-"
-                                value={val}
-                                onChange={(e) =>
-                                  handleNotaChange(aluno.id, disc, selectedBimestre, e.target.value)
-                                }
-                                onBlur={() => handleBlurSalvar(aluno.id, disc, selectedBimestre)}
-                                className={`w-15 text-center font-black text-xs py-1 px-1 rounded-xl border transition ${
-                                  isAbaixo
-                                    ? 'bg-rose-50 border-rose-300 text-rose-700 font-black'
-                                    : val !== ''
-                                    ? 'bg-emerald-50/70 border-emerald-300 text-emerald-900 font-extrabold'
-                                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                                } focus:ring-2 focus:ring-purple-400 focus:outline-none`}
-                              />
-                            </td>
-                          );
-                        })}
-
-                        {/* Média Bimestral */}
-                        <td className="p-2.5 text-center">
-                          <span
-                            className={`text-xs font-black px-2 py-0.5 rounded-lg uppercase ${
-                              mediaBim !== '-' && parseFloat(mediaBim) >= 6.0
-                                ? 'bg-emerald-100 text-emerald-900'
-                                : mediaBim !== '-'
-                                ? 'bg-rose-100 text-rose-900'
-                                : 'text-slate-400'
-                            }`}
-                          >
-                            {mediaBim}
-                          </span>
-                        </td>
-
-                        {/* Ações (STICKY À DIREITA) */}
-                        <td className="p-2.5 pr-4 text-center sticky right-0 bg-white group-hover:bg-slate-50 z-20 shadow-[-3px_0_6px_-2px_rgba(0,0,0,0.06)]">
-                          <button
-                            type="button"
-                            onClick={() => onPrintBoletim(aluno, bol || null)}
-                            className="inline-flex items-center gap-1 bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl shadow-2xs transition cursor-pointer"
-                            title="Imprimir Boletim Oficial A4"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-amber-300" />
-                            <span>Boletim A4</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+      {/* Lançamento */}
+      <Cartao
+        semPadding
+        titulo={`Lançamento · ${selectedBimestre}º bimestre`}
+        descricao={`${activeTurma?.nome ?? ''} · ${alunosDaTurma.length} aluno${alunosDaTurma.length === 1 ? '' : 's'}${textoBusca ? ` para "${textoBusca}"` : ''}`}
+        acao={
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+            <Selo tom="sucesso">≥ 6,0</Selo>
+            <Selo tom="perigo">&lt; 6,0 apoio</Selo>
           </div>
-        ) : (
-          /* MODO CARDS: Ideal para Celulares e Tablets */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        }
+      >
+        {alunosDaTurma.length === 0 ? (
+          <Vazio
+            titulo={textoBusca ? 'Nenhum aluno encontrado' : 'Nenhum aluno ativo nesta turma'}
+            descricao={textoBusca ? 'Confira o nome ou a matrícula digitados.' : 'Cadastre ou transfira alunos para esta turma no módulo Alunos.'}
+            acao={textoBusca ? <Botao compacto onClick={() => setSearchQuery('')}>Limpar busca</Botao> : undefined}
+          />
+        ) : ehCelular ? (
+          /* Celular: um cartão por aluno, sem rolagem lateral */
+          <ul className={corp.divisor}>
             {alunosDaTurma.map((aluno) => {
-              const bol = boletins.find(
-                (b) => b.alunoId === aluno.id && b.anoLetivo === (config.anoLetivoAtivo || '2026')
-              );
-
-              const notasAlunoBim: number[] = [];
-              disciplinasExibidas.forEach((d) => {
-                const valStr = getValorNota(aluno.id, d, selectedBimestre);
-                if (valStr !== '') {
-                  const n = parseFloat(valStr);
-                  if (!isNaN(n)) notasAlunoBim.push(n);
-                }
-              });
-
-              const mediaBim =
-                notasAlunoBim.length > 0
-                  ? (notasAlunoBim.reduce((a, b) => a + b, 0) / notasAlunoBim.length).toFixed(1)
-                  : '-';
-
+              const media = mediaDoAluno(aluno.id);
               return (
-                <div
-                  key={aluno.id}
-                  className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-100 shadow-sm space-y-3.5"
-                >
-                  {/* Topo do Card com Nome e Botão de Boletim */}
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-2xl bg-purple-100 text-purple-700 font-black text-sm flex items-center justify-center shrink-0">
-                        {aluno.nome.charAt(0)}
-                      </div>
-                      <div>
-                        <h4 className="font-black text-slate-900 text-xs sm:text-sm leading-tight">
-                          {aluno.nome}
-                        </h4>
-                        <span className="text-[10px] font-mono text-slate-400">
-                          Matrícula: {aluno.matricula}
-                        </span>
-                      </div>
+                <li key={aluno.id} className="p-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <Avatar nome={aluno.nome} fotoUrl={aluno.fotoUrl} tamanho="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-slate-900 truncate">{aluno.nome}</p>
+                      <p className="text-[11px] text-slate-500">Média do bimestre</p>
                     </div>
-
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`text-xs font-black px-2.5 py-1 rounded-xl ${
-                          mediaBim !== '-' && parseFloat(mediaBim) >= 6.0
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : mediaBim !== '-'
-                            ? 'bg-rose-100 text-rose-900'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        Média: {mediaBim}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onPrintBoletim(aluno, bol || null)}
-                        className="p-2 bg-purple-700 text-white rounded-xl hover:bg-purple-800 transition cursor-pointer"
-                        title="Imprimir Boletim A4"
-                      >
-                        <Printer className="w-3.5 h-3.5 text-amber-300" />
-                      </button>
-                    </div>
+                    <SeloMedia media={media} />
+                    <BotaoIcone icone={Printer} rotulo={`Boletim de ${aluno.nome}`} onClick={() => onPrintBoletim(aluno, boletimDe(aluno.id))} />
                   </div>
-
-                  {/* Grade de Disciplinas e Notas do Aluno */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {disciplinasExibidas.map((disc) => {
-                      const val = getValorNota(aluno.id, disc, selectedBimestre);
-                      const numVal = parseFloat(val);
-                      const isAbaixo = val !== '' && !isNaN(numVal) && numVal < 6.0;
-
-                      return (
-                        <div
-                          key={disc}
-                          className="bg-slate-50/80 p-2 rounded-xl border border-slate-100 flex items-center justify-between gap-1.5"
-                        >
-                          <span className="text-[10px] font-bold text-slate-700 truncate block">
-                            {disc}
-                          </span>
-                          <input
-                            type="number"
-                            step="0.1"
-                            min="0"
-                            max="10"
-                            placeholder="-"
-                            value={val}
-                            onChange={(e) =>
-                              handleNotaChange(aluno.id, disc, selectedBimestre, e.target.value)
-                            }
-                            onBlur={() => handleBlurSalvar(aluno.id, disc, selectedBimestre)}
-                            className={`w-12 text-center font-black text-xs py-1 rounded-lg border shrink-0 ${
-                              isAbaixo
-                                ? 'bg-rose-50 border-rose-300 text-rose-700'
-                                : val !== ''
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                                : 'bg-white border-slate-200 text-slate-800'
-                            } focus:ring-2 focus:ring-purple-400 focus:outline-none`}
-                          />
-                        </div>
-                      );
-                    })}
+                  <div className={`grid gap-2 ${disciplinasExibidas.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {disciplinasExibidas.map((disc) => (
+                      <label key={disc} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 pl-2.5 pr-1 py-1 min-w-0">
+                        <span className="text-[11px] text-slate-600 truncate">{ABREV_DISCIPLINA[disc] || disc}</span>
+                        <CampoNota
+                          valor={getValorNota(aluno.id, disc, selectedBimestre)}
+                          rotulo={`${disc} de ${aluno.nome}`}
+                          onChange={(v) => handleNotaChange(aluno.id, disc, selectedBimestre, v)}
+                          onBlur={() => handleBlurSalvar(aluno.id, disc, selectedBimestre)}
+                        />
+                      </label>
+                    ))}
                   </div>
-                </div>
+                </li>
               );
             })}
+          </ul>
+        ) : (
+          /* Desktop/tablet: planilha compacta */
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr>
+                  <th className={`${corp.th} sticky left-0 bg-slate-50 z-10 min-w-[200px]`}>Aluno</th>
+                  {disciplinasExibidas.map((disc) => (
+                    <th key={disc} title={disc} className="px-1.5 py-2.5 text-center text-[11px] font-medium text-slate-500 leading-tight">
+                      {ABREV_DISCIPLINA[disc] || disc}
+                    </th>
+                  ))}
+                  <th className="px-2 py-2.5 text-center text-[11px] font-medium uppercase tracking-wide text-slate-500">Média</th>
+                  <th className="px-3 py-2.5"><span className="sr-only">Boletim</span></th>
+                </tr>
+              </thead>
+              <tbody className={corp.divisor}>
+                {alunosDaTurma.map((aluno) => (
+                  <tr key={aluno.id} className="hover:bg-slate-50/60 group">
+                    <td className="px-4 py-2 sticky left-0 bg-white group-hover:bg-slate-50 z-10">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar nome={aluno.nome} fotoUrl={aluno.fotoUrl} tamanho="sm" />
+                        <span className="font-medium text-slate-900 truncate max-w-[180px]">{aluno.nome}</span>
+                      </div>
+                    </td>
+                    {disciplinasExibidas.map((disc) => (
+                      <td key={disc} className="px-1 py-2 text-center">
+                        <CampoNota
+                          valor={getValorNota(aluno.id, disc, selectedBimestre)}
+                          rotulo={`${disc} de ${aluno.nome}`}
+                          onChange={(v) => handleNotaChange(aluno.id, disc, selectedBimestre, v)}
+                          onBlur={() => handleBlurSalvar(aluno.id, disc, selectedBimestre)}
+                        />
+                      </td>
+                    ))}
+                    <td className="px-2 py-2 text-center"><SeloMedia media={mediaDoAluno(aluno.id)} /></td>
+                    <td className="px-3 py-2 text-right">
+                      <Botao compacto icone={Printer} onClick={() => onPrintBoletim(aluno, boletimDe(aluno.id))}>Boletim</Botao>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )
-      ) : (
-        <div className="bg-white rounded-3xl p-10 text-center border border-slate-100 shadow-sm space-y-3">
-          <BookOpen className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">
-            Nenhum aluno encontrado para esta turma
-          </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Verifique se há alunos matriculados na turma selecionada ou ajuste os termos de busca no filtro acima.
-          </p>
-        </div>
-      )}
+        )}
+      </Cartao>
     </div>
   );
 };
+
+// ---------- Auxiliares (fora do componente) ----------
+
+const ABREV_DISCIPLINA: Record<string, string> = {
+  'Língua Portuguesa': 'Português',
+  'Matemática': 'Matemática',
+  'Ciências da Natureza': 'Ciências',
+  'História': 'História',
+  'Geografia': 'Geografia',
+  'Arte & Educação Visual': 'Arte',
+  'Educação Física': 'Ed. Física',
+  'Língua Inglesa': 'Inglês',
+  'Ensino Religioso & Valores': 'Ens. Religioso',
+};
+
+const formatarNota = (v: string) => v.replace('.', ',');
+
+const CampoNota: React.FC<{ valor: string; rotulo: string; onChange: (v: string) => void; onBlur: () => void }> = ({ valor, rotulo, onChange, onBlur }) => {
+  const n = parseFloat(valor);
+  const preenchido = valor !== '' && !isNaN(n);
+  const abaixo = preenchido && n < 6;
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      placeholder="–"
+      aria-label={rotulo}
+      value={formatarNota(valor)}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
+      onFocus={(e) => e.target.select()}
+      className={`w-14 h-9 rounded-md border text-center text-sm tabular-nums font-medium focus:outline-none focus:ring-2 focus:ring-slate-300 ${
+        abaixo
+          ? 'border-rose-300 bg-rose-50 text-rose-700'
+          : preenchido
+          ? 'border-slate-300 bg-white text-slate-900'
+          : 'border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400'
+      }`}
+    />
+  );
+};
+
+const SeloMedia: React.FC<{ media: number | null }> = ({ media }) =>
+  media === null ? (
+    <span className="text-xs text-slate-400">—</span>
+  ) : (
+    <Selo tom={media >= 6 ? 'sucesso' : 'perigo'} className="tabular-nums">
+      {media.toFixed(1).replace('.', ',')}
+    </Selo>
+  );
