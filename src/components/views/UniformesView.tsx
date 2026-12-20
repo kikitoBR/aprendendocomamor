@@ -20,7 +20,8 @@ import {
 } from '@/types/uniformes';
 import { dataLocalISO, formatarDataBR, formatarMoeda, mesesAno } from '@/utils/helpers';
 import { BuscaAluno } from '@/components/ui/BuscaAluno';
-import { Shirt, Package, ShoppingBag, Truck, Tag, Plus, Trash2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
+import { corp, PaginaCabecalho, Indicador } from '@/components/ui/corp';
+import { Package, ShoppingBag, Truck, Tag, Plus, Trash2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 
 const CACHE_KEY = 'aprendendocomamor_uniformes_v1';
 const FORMAS = ['PIX', 'Dinheiro', 'Cartão de Débito', 'Cartão de Crédito', 'Transferência'];
@@ -37,7 +38,7 @@ const novoId = (prefixo: string) => `${prefixo}-${Date.now()}-${Math.random().to
 const CAMISAS = PECAS.filter((p) => p.tipo === 'camisa');
 const PARTES_BAIXO = PECAS.filter((p) => p.tipo === 'parte_baixo');
 
-const inputCls = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-300';
+const inputCls = corp.campo;
 const labelCls = 'font-bold text-slate-700 block uppercase text-[10px] mb-1';
 
 export const UniformesView: React.FC = () => {
@@ -299,8 +300,9 @@ export const UniformesView: React.FC = () => {
       key={id}
       type="button"
       onClick={() => setAba(id)}
-      className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 min-h-[56px] md:min-h-0 py-2 md:py-2.5 px-1 md:px-3 rounded-2xl text-[11px] md:text-xs font-black transition ${
-        aba === id ? 'bg-teal-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'
+      aria-pressed={aba === id}
+      className={`md:flex-1 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-1.5 min-h-[56px] md:min-h-[38px] px-1 md:px-3 rounded-lg border text-[11px] md:text-xs font-semibold transition ${
+        aba === id ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
       }`}
     >
       <Icone className="w-4 h-4" />
@@ -317,53 +319,42 @@ export const UniformesView: React.FC = () => {
   );
 
   const corStatus = (s?: string) =>
-    s === 'Pago' ? 'bg-emerald-100 text-emerald-800' : s === 'Pendente' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600 line-through';
+    s === 'Pago' ? 'bg-emerald-50 text-emerald-700' : s === 'Pendente' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500 line-through';
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Cabeçalho */}
-      <div className="bg-gradient-to-r from-teal-600 via-cyan-600 to-sky-700 rounded-3xl p-6 sm:p-8 text-white shadow-xl space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-[11px] font-bold">
-              <Shirt className="w-3.5 h-3.5" /> Estoque & Financeiro
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Uniformes</h1>
-            <p className="text-xs sm:text-sm text-white/90">Camisa com e sem manga, bermuda e short saia • Tamanhos 2, 4, 6, 8 e 10</p>
-          </div>
-          <select value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} className="rounded-xl bg-white text-slate-900 text-xs font-bold px-3 py-2 shrink-0">
+    <div className={corp.pagina}>
+      <PaginaCabecalho
+        titulo="Uniformes"
+        subtitulo="Estoque e vendas • camisa com e sem manga, bermuda e short saia • tamanhos 2 a 10"
+        acoes={
+          <select value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} aria-label="Período dos indicadores"
+            className="col-span-2 sm:col-span-1 rounded-lg border border-slate-300 bg-white px-3 min-h-[40px] text-xs font-semibold text-slate-800">
             <option value="mes">Este mês</option>
             <option value="ano">Este ano</option>
             <option value="tudo">Todo o período</option>
           </select>
-        </div>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          {[
-            { rotulo: 'Vendido', valor: formatarMoeda(totalVendido), extra: `${pecasVendidas} peças` },
-            { rotulo: 'Recebido', valor: formatarMoeda(totalRecebido) },
-            { rotulo: 'A receber (total)', valor: formatarMoeda(totalAReceber) },
-            { rotulo: 'Investido em compras', valor: formatarMoeda(totalInvestido) },
-            { rotulo: 'Resultado (recebido − compras)', valor: formatarMoeda(totalRecebido - totalInvestido) },
-          ].map((c) => (
-            <div key={c.rotulo} className="rounded-2xl bg-white/15 border border-white/20 p-3">
-              <p className="text-[10px] font-bold uppercase text-white/80">{c.rotulo}</p>
-              <p className="text-base sm:text-lg font-black">{c.valor}</p>
-              {c.extra && <p className="text-[10px] text-white/80">{c.extra}</p>}
-            </div>
-          ))}
+        }
+      />
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <Indicador rotulo="Vendido" valor={formatarMoeda(totalVendido)} sub={`${pecasVendidas} peças`} />
+        <Indicador rotulo="Recebido" valor={formatarMoeda(totalRecebido)} tom="bom" />
+        <Indicador rotulo="A receber" valor={formatarMoeda(totalAReceber)} tom={totalAReceber > 0 ? 'atencao' : 'neutro'} sub="Total pendente" />
+        <Indicador rotulo="Compras" valor={formatarMoeda(totalInvestido)} sub="Investido em estoque" />
+        <div className="col-span-2 lg:col-span-1">
+          <Indicador rotulo="Resultado" valor={formatarMoeda(totalRecebido - totalInvestido)} tom={totalRecebido - totalInvestido >= 0 ? 'bom' : 'ruim'} sub="Recebido − compras" />
         </div>
       </div>
 
       {semPrecos && carregado && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-center gap-2">
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           Os preços ainda não foram definidos.{' '}
-          <button type="button" onClick={() => setAba('precos')} className="font-black underline">Definir preços</button>
+          <button type="button" onClick={() => setAba('precos')} className="font-semibold underline">Definir preços</button>
         </div>
       )}
 
       {/* Abas */}
-      <div className="bg-white p-2 rounded-3xl border border-slate-100 shadow-sm grid grid-cols-3 md:flex gap-1">
+      <div role="group" aria-label="Seções de uniformes" className="grid grid-cols-3 md:flex gap-1.5">
         {abaBtn('estoque', 'Estoque', Package)}
         {abaBtn('venda', 'Nova venda', ShoppingBag)}
         {abaBtn('vendas', `Vendas (${vendas.length})`, CheckCircle2)}
@@ -373,9 +364,9 @@ export const UniformesView: React.FC = () => {
 
       {/* ESTOQUE */}
       {aba === 'estoque' && (
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-4">
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Estoque atual</h3>
+            <h3 className="text-[13px] font-semibold text-slate-900">Estoque atual</h3>
             <p className="text-[11px] text-slate-500">Em vermelho: {precos.estoqueMinimo} peças ou menos</p>
           </div>
           {/* Celular: um bloco por peça, tamanhos em grade */}
@@ -383,9 +374,9 @@ export const UniformesView: React.FC = () => {
             {PECAS.map((p) => {
               const total = TAMANHOS.reduce((a, t) => a + (estoque.get(chaveEstoque(p.id, t)) || 0), 0);
               return (
-                <li key={p.id} className="rounded-2xl border border-slate-200 p-3 space-y-2">
+                <li key={p.id} className="rounded-lg border border-slate-200 p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <p className="font-black text-sm text-slate-900">{p.nome}</p>
+                    <p className="font-semibold text-sm text-slate-900">{p.nome}</p>
                     <p className="text-xs text-slate-500">Total: <strong className="text-slate-900">{total}</strong></p>
                   </div>
                   <div className="grid grid-cols-5 gap-1.5 text-center">
@@ -395,7 +386,7 @@ export const UniformesView: React.FC = () => {
                       return (
                         <div key={t} className={`rounded-xl py-1.5 ${q < 0 ? 'bg-rose-600 text-white' : baixo ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`}>
                           <p className="text-[10px] font-bold opacity-80">T{t}</p>
-                          <p className="text-base font-black">{q}</p>
+                          <p className="text-base font-semibold">{q}</p>
                         </div>
                       );
                     })}
@@ -425,13 +416,13 @@ export const UniformesView: React.FC = () => {
                         const baixo = q <= precos.estoqueMinimo;
                         return (
                           <td key={t} className="py-2.5 px-1">
-                            <span className={`inline-block min-w-[2.25rem] rounded-lg px-2 py-1 font-black ${q < 0 ? 'bg-rose-600 text-white' : baixo ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`}>
+                            <span className={`inline-block min-w-[2.25rem] rounded-lg px-2 py-1 font-semibold ${q < 0 ? 'bg-rose-600 text-white' : baixo ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`}>
                               {q}
                             </span>
                           </td>
                         );
                       })}
-                      <td className="py-2.5 px-1 font-black text-slate-900">{total}</td>
+                      <td className="py-2.5 px-1 font-semibold text-slate-900">{total}</td>
                     </tr>
                   );
                 })}
@@ -439,8 +430,8 @@ export const UniformesView: React.FC = () => {
             </table>
           </div>
           {itensBaixos.length > 0 && (
-            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-[11px] text-rose-800 space-y-0.5">
-              <p className="font-black uppercase text-[10px]">Repor estoque</p>
+            <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-[11px] text-rose-800 space-y-0.5">
+              <p className="font-semibold uppercase text-[10px]">Repor estoque</p>
               {PECAS.map((p) => {
                 const tams = itensBaixos.filter((i) => i.peca === p.id).map((i) => `T${i.tamanho}`);
                 return tams.length ? (
@@ -451,7 +442,7 @@ export const UniformesView: React.FC = () => {
               })}
             </div>
           )}
-          <button type="button" onClick={() => setAba('entradas')} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-black text-white hover:bg-teal-700">
+          <button type="button" onClick={() => setAba('entradas')} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 min-h-[40px] text-xs font-semibold text-white hover:bg-slate-800">
             <Plus className="w-3.5 h-3.5" /> Registrar entrada de peças
           </button>
         </div>
@@ -459,7 +450,7 @@ export const UniformesView: React.FC = () => {
 
       {/* NOVA VENDA */}
       {aba === 'venda' && (
-        <form onSubmit={registrarVenda} className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-5 text-xs">
+        <form onSubmit={registrarVenda} className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-5 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <span className={labelCls}>Aluno *</span>
@@ -485,9 +476,9 @@ export const UniformesView: React.FC = () => {
                   key={t}
                   type="button"
                   onClick={() => ajustarConjunto(t)}
-                  className={`rounded-2xl border p-3 text-left transition ${vTipo === t ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-200' : 'border-slate-200 hover:bg-slate-50'}`}
+                  className={`rounded-lg border p-3 text-left transition ${vTipo === t ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900' : 'border-slate-200 hover:bg-slate-50'}`}
                 >
-                  <p className="font-black text-slate-900">{t === 'avulso' ? 'Peças avulsas' : t === 'conjunto1' ? 'Conjunto 1' : 'Conjunto 2'}</p>
+                  <p className="font-semibold text-slate-900">{t === 'avulso' ? 'Peças avulsas' : t === 'conjunto1' ? 'Conjunto 1' : 'Conjunto 2'}</p>
                   <p className="text-[10px] text-slate-500">
                     {t === 'avulso' ? 'Escolha peça por peça' : `${CONJUNTOS[t].camisas} camisa${CONJUNTOS[t].camisas > 1 ? 's' : ''} + 1 bermuda ou short saia`}
                     {t !== 'avulso' && precos[t] > 0 && ` • ${formatarMoeda(precos[t])}`}
@@ -500,8 +491,8 @@ export const UniformesView: React.FC = () => {
           {vTipo !== 'avulso' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {vCamisas.map((c, idx) => (
-                <div key={idx} className="rounded-2xl border border-slate-200 p-3 space-y-2">
-                  <p className="font-black text-slate-800">{vCamisas.length > 1 ? `${idx + 1}ª camisa` : 'Camisa'}</p>
+                <div key={idx} className="rounded-lg border border-slate-200 p-3 space-y-2">
+                  <p className="font-semibold text-slate-800">{vCamisas.length > 1 ? `${idx + 1}ª camisa` : 'Camisa'}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <select value={c.peca} onChange={(e) => setVCamisas((prev) => prev.map((x, i) => (i === idx ? { ...x, peca: e.target.value as PecaUniforme } : x)))} className={inputCls}>
                       {CAMISAS.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
@@ -510,8 +501,8 @@ export const UniformesView: React.FC = () => {
                   </div>
                 </div>
               ))}
-              <div className="rounded-2xl border border-slate-200 p-3 space-y-2">
-                <p className="font-black text-slate-800">Bermuda ou short saia</p>
+              <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+                <p className="font-semibold text-slate-800">Bermuda ou short saia</p>
                 <div className="grid grid-cols-2 gap-2">
                   <select value={vBaixo.peca} onChange={(e) => setVBaixo((prev) => ({ ...prev, peca: e.target.value as PecaUniforme }))} className={inputCls}>
                     {PARTES_BAIXO.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
@@ -534,7 +525,7 @@ export const UniformesView: React.FC = () => {
                   </button>
                 </div>
               ))}
-              <button type="button" onClick={() => setVAvulso((prev) => [...prev, { peca: 'camisa_manga', tamanho: vTamanho, quantidade: 1 }])} className="inline-flex items-center gap-1 text-[11px] font-black text-teal-700 hover:underline">
+              <button type="button" onClick={() => setVAvulso((prev) => [...prev, { peca: 'camisa_manga', tamanho: vTamanho, quantidade: 1 }])} className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:underline">
                 <Plus className="w-3.5 h-3.5" /> Adicionar peça
               </button>
             </div>
@@ -576,7 +567,7 @@ export const UniformesView: React.FC = () => {
             <p className="text-slate-600">
               <strong>{descreverItens(itensVenda)}</strong> • Total: <strong className="text-slate-900">{formatarMoeda(valorVenda)}</strong>
             </p>
-            <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 font-black text-white hover:bg-teal-700">
+            <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-5 min-h-[40px] font-semibold text-white hover:bg-slate-800">
               <ShoppingBag className="w-4 h-4" /> Registrar venda
             </button>
           </div>
@@ -585,16 +576,16 @@ export const UniformesView: React.FC = () => {
 
       {/* VENDAS */}
       {aba === 'vendas' && (
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-3">
-          <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Vendas registradas</h3>
+        <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-3">
+          <h3 className="text-[13px] font-semibold text-slate-900">Vendas registradas</h3>
           {vendas.length === 0 ? (
             <p className="text-xs text-slate-500">Nenhuma venda ainda.</p>
           ) : (
             <ul className="space-y-2">
               {vendas.map((v) => (
-                <li key={v.id} className="rounded-2xl border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                <li key={v.id} className="rounded-lg border border-slate-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
                   <div className="min-w-0 space-y-0.5">
-                    <p className="font-black text-slate-900">
+                    <p className="font-semibold text-slate-900">
                       {v.alunoNome} <span className="font-semibold text-slate-500">• {formatarDataBR(v.data)}</span>
                     </p>
                     <p className="text-slate-600">
@@ -604,7 +595,7 @@ export const UniformesView: React.FC = () => {
                     {v.observacoes && <p className="text-[11px] text-slate-500">{v.observacoes}</p>}
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <span className="font-black text-slate-900">{formatarMoeda(v.valorTotal || 0)}</span>
+                    <span className="font-semibold text-slate-900">{formatarMoeda(v.valorTotal || 0)}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${corStatus(v.status)}`}>
                       {v.status === 'Pendente' ? 'A receber' : v.status}
                       {v.status === 'Pago' && v.formaPagamento ? ` • ${v.formaPagamento}` : ''}
@@ -635,13 +626,13 @@ export const UniformesView: React.FC = () => {
       {/* ENTRADAS */}
       {aba === 'entradas' && (
         <div className="space-y-6">
-          <form onSubmit={registrarEntrada} className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-4 text-xs">
-            <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Entrada de peças (compra / reposição)</h3>
+          <form onSubmit={registrarEntrada} className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-4 text-xs">
+            <h3 className="text-[13px] font-semibold text-slate-900">Entrada de peças (compra / reposição)</h3>
             {/* Celular: um bloco por peça com os 5 tamanhos em grade */}
             <div className="md:hidden space-y-3">
               {PECAS.map((p) => (
-                <div key={p.id} className="rounded-2xl border border-slate-200 p-3 space-y-2">
-                  <p className="font-black text-sm text-slate-900">{p.nome}</p>
+                <div key={p.id} className="rounded-lg border border-slate-200 p-3 space-y-2">
+                  <p className="font-semibold text-sm text-slate-900">{p.nome}</p>
                   <div className="grid grid-cols-5 gap-1.5">
                     {TAMANHOS.map((t) => {
                       const k = chaveEstoque(p.id, t);
@@ -656,7 +647,7 @@ export const UniformesView: React.FC = () => {
                             placeholder="0"
                             onChange={(e) => setEQtd((prev) => ({ ...prev, [k]: e.target.value }))}
                             aria-label={`${p.nome} tamanho ${t}`}
-                            className="w-full rounded-lg border border-slate-200 px-1 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-teal-300"
+                            className="w-full rounded-lg border border-slate-200 px-1 py-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-slate-300"
                           />
                         </label>
                       );
@@ -689,7 +680,7 @@ export const UniformesView: React.FC = () => {
                               placeholder="0"
                               onChange={(e) => setEQtd((prev) => ({ ...prev, [k]: e.target.value }))}
                               aria-label={`${p.nome} tamanho ${t}`}
-                              className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-center focus:outline-none focus:ring-2 focus:ring-teal-300"
+                              className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-center focus:outline-none focus:ring-2 focus:ring-slate-300"
                             />
                           </td>
                         );
@@ -715,28 +706,28 @@ export const UniformesView: React.FC = () => {
             </div>
             {currentRole === 'diretoria' && (
               <label className="flex items-center gap-2 font-semibold text-slate-700">
-                <input type="checkbox" checked={eLancarDespesa} onChange={(e) => setELancarDespesa(e.target.checked)} className="h-4 w-4 accent-teal-600" />
+                <input type="checkbox" checked={eLancarDespesa} onChange={(e) => setELancarDespesa(e.target.checked)} className="h-4 w-4 accent-slate-900" />
                 Lançar o custo também em Despesas (como pago)
               </label>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
               <p className="text-slate-600">{totalPecasEntrada} peças na entrada</p>
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 font-black text-white hover:bg-teal-700">
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-5 min-h-[40px] font-semibold text-white hover:bg-slate-800">
                 <Truck className="w-4 h-4" /> Registrar entrada
               </button>
             </div>
           </form>
 
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-3">
-            <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Histórico de entradas</h3>
+          <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-3">
+            <h3 className="text-[13px] font-semibold text-slate-900">Histórico de entradas</h3>
             {entradas.length === 0 ? (
               <p className="text-xs text-slate-500">Nenhuma entrada registrada.</p>
             ) : (
               <ul className="space-y-2">
                 {entradas.map((e) => (
-                  <li key={e.id} className="rounded-2xl border border-slate-200 p-3 flex items-start justify-between gap-3 text-xs">
+                  <li key={e.id} className="rounded-lg border border-slate-200 p-3 flex items-start justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <p className="font-black text-slate-900">
+                      <p className="font-semibold text-slate-900">
                         {formatarDataBR(e.data)} • {e.itens.reduce((a, i) => a + i.quantidade, 0)} peças
                         {e.custoTotal ? ` • ${formatarMoeda(e.custoTotal)}` : ''}
                         {e.fornecedor ? ` • ${e.fornecedor}` : ''}
@@ -758,8 +749,8 @@ export const UniformesView: React.FC = () => {
 
       {/* PREÇOS */}
       {aba === 'precos' && (
-        <form onSubmit={salvarPrecos} className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-4 text-xs">
-          <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Tabela de preços</h3>
+        <form onSubmit={salvarPrecos} className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 space-y-4 text-xs">
+          <h3 className="text-[13px] font-semibold text-slate-900">Tabela de preços</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block">
               <span className={labelCls}>Conjunto 1 (1 camisa + 1 bermuda/short saia)</span>
@@ -770,7 +761,7 @@ export const UniformesView: React.FC = () => {
               {precoInput(pf.conjunto2, (n) => setPrecosForm({ ...pf, conjunto2: n }))}
             </label>
           </div>
-          <p className="text-[10px] font-black uppercase text-slate-500 pt-2">Peças avulsas</p>
+          <p className="text-[10px] font-semibold uppercase text-slate-500 pt-2">Peças avulsas</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {PECAS.map((p) => (
               <label key={p.id} className="block">
@@ -784,7 +775,7 @@ export const UniformesView: React.FC = () => {
             <input type="number" min={0} value={pf.estoqueMinimo} onChange={(e) => setPrecosForm({ ...pf, estoqueMinimo: Math.max(0, parseInt(e.target.value, 10) || 0) })} className={inputCls} />
           </label>
           <div className="flex justify-end border-t border-slate-100 pt-4">
-            <button type="submit" disabled={!precosForm} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-5 py-2.5 font-black text-white hover:bg-teal-700 disabled:opacity-40">
+            <button type="submit" disabled={!precosForm} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-5 min-h-[40px] font-semibold text-white hover:bg-slate-800 disabled:opacity-40">
               <Tag className="w-4 h-4" /> Salvar preços
             </button>
           </div>

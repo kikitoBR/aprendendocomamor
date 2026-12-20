@@ -2,22 +2,10 @@
 
 import React, { useState } from 'react';
 import { useSchool } from '@/context/SchoolContext';
-import { Turma, Turno, NivelEnsino, Student } from '@/types';
+import { Turma, Turno, NivelEnsino } from '@/types';
 import { formatarMoeda, formatarDataBR } from '@/utils/helpers';
-import {
-  GraduationCap,
-  Plus,
-  Users,
-  Clock,
-  Printer,
-  Edit,
-  Trash2,
-  X,
-  CheckCircle,
-  AlertTriangle,
-  Heart,
-  Phone,
-} from 'lucide-react';
+import { GraduationCap, Plus, Users, Printer, Edit, Trash2, CheckCircle, Heart } from 'lucide-react';
+import { corp, PaginaCabecalho, Botao, BotaoIcone, Selo, Indicador, Vazio, Janela } from '@/components/ui/corp';
 
 interface TurmasViewProps {
   onSelectTurmaParaAlunos: (turmaId: string) => void;
@@ -111,371 +99,208 @@ export const TurmasView: React.FC<TurmasViewProps> = ({
     setModalAberto(false);
   };
 
-  return (
-    <div className="space-y-6 pb-12">
-      {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Turmas & Vagas Escolares
-          </h1>
-          <p className="text-slate-500 text-xs mt-0.5">
-            Organização das salas, horários de entrada e saída, faixa etária e controle de lotação.
-          </p>
-        </div>
+  const podeEditar = ['diretoria', 'secretaria'].includes(currentRole);
+  const alunosDa = (turmaId: string) => students.filter((s) => s.turmaId === turmaId && (!s.status || s.status === 'Ativo'));
+  const totalAtivos = students.filter((s) => !s.status || s.status === 'Ativo').length;
+  const totalVagas = turmas.reduce((a, t) => a + (t.capacidadeMaxima || 0), 0);
+  const ocupacaoGeral = totalVagas ? Math.round((totalAtivos / totalVagas) * 100) : 0;
+  const alunosNaEdicao = turmaEmEdicao ? students.filter((s) => s.turmaId === turmaEmEdicao.id).length : 0;
+  const listaModal = turmaAlunosModal ? students.filter((s) => s.turmaId === turmaAlunosModal.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) : [];
 
-        {['diretoria', 'secretaria'].includes(currentRole) && (
-          <button
-            onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black px-4 py-2.5 rounded-xl text-xs shadow-md shadow-orange-500/20 transition transform active:scale-95 shrink-0"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            Nova Turma
-          </button>
-        )}
+  const corBarra = (pct: number) => (pct >= 100 ? 'bg-rose-500' : pct >= 85 ? 'bg-amber-400' : 'bg-slate-900');
+
+  const excluirTurma = () => {
+    if (!turmaEmEdicao) return;
+    if (alunosNaEdicao > 0) {
+      window.alert(`Não é possível excluir: a turma ${turmaEmEdicao.nome} ainda tem ${alunosNaEdicao} aluno(s). Mova os alunos para outra turma antes.`);
+      return;
+    }
+    if (window.confirm(`Excluir a turma ${turmaEmEdicao.nome}?`)) {
+      deleteTurma(turmaEmEdicao.id);
+      setModalAberto(false);
+    }
+  };
+
+  return (
+    <div className={corp.pagina}>
+      <PaginaCabecalho
+        titulo="Turmas"
+        subtitulo="Salas, horários, professoras e lotação"
+        acoes={podeEditar ? <Botao variante="primario" icone={Plus} className="col-span-2 sm:col-span-1" onClick={() => handleOpenModal()}>Nova turma</Botao> : undefined}
+      />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Indicador rotulo="Turmas" valor={String(turmas.length)} icone={GraduationCap} sub={`${turmas.filter((t) => t.ativa !== false).length} ativas`} />
+        <Indicador rotulo="Alunos ativos" valor={String(totalAtivos)} icone={Users} />
+        <Indicador rotulo="Vagas" valor={String(totalVagas)} sub={`${Math.max(0, totalVagas - totalAtivos)} livres`} />
+        <Indicador rotulo="Ocupação" valor={`${ocupacaoGeral}%`} progresso={ocupacaoGeral} tom={ocupacaoGeral >= 100 ? 'ruim' : 'neutro'} />
       </div>
 
-      {/* Grade de Turmas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         {turmas.map((turma) => {
-          const alunosNaTurma = students.filter((s) => s.turmaId === turma.id && s.status === 'Ativo');
-          const ocupacaoPerc = Math.round((alunosNaTurma.length / turma.capacidadeMaxima) * 100);
-
+          const alunosNaTurma = alunosDa(turma.id);
+          const pct = turma.capacidadeMaxima ? Math.round((alunosNaTurma.length / turma.capacidadeMaxima) * 100) : 0;
           return (
-            <div
-              key={turma.id}
-              className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-4 group"
-            >
-              <div>
-                {/* Tag de Nível e Código */}
-                <div className="flex items-center justify-between mb-2">
-                  <span className="bg-indigo-50 text-indigo-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                    {turma.nivel}
-                  </span>
-                  <span className="font-mono text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
-                    {turma.codigo || 'TURMA'}
-                  </span>
+            <section key={turma.id} className={`${corp.cartao} p-4 flex flex-col gap-4`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-base font-semibold text-slate-900">{turma.nome}</h2>
+                  <p className="text-xs text-slate-500">{turma.nivel} • {turma.faixaEtaria}</p>
                 </div>
-
-                <h3 className="text-lg font-black text-slate-900 group-hover:text-orange-600 transition">
-                  {turma.nome}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Faixa etária: <strong>{turma.faixaEtaria}</strong>
-                </p>
-
-                {/* Dados da Turma */}
-                <div className="mt-4 pt-4 border-t border-slate-100 space-y-2 text-xs text-slate-600">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Turno & Horário:</span>
-                    <strong className="text-slate-800">{turma.turno} ({turma.horario})</strong>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Professor(a):</span>
-                    <strong className="text-slate-800">{turma.professorResponsavel || 'Não definido'}</strong>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Sala:</span>
-                    <span className="text-slate-700 font-medium">{turma.sala || 'Geral'}</span>
-                  </div>
-
-                  {/* Apenas Diretoria/Secretaria vê valor financeiro sugerido */}
-                  {['diretoria', 'secretaria'].includes(currentRole) && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Mensalidade Sugerida:</span>
-                      <strong className="text-emerald-700 font-mono">{formatarMoeda(turma.mensalidadeSugerida)}</strong>
-                    </div>
-                  )}
-                </div>
-
-                {/* Barra de Lotação / Vagas */}
-                <div className="mt-4 pt-3 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-slate-500 font-semibold">Ocupação de Vagas</span>
-                    <span className="font-black text-slate-900">
-                      {alunosNaTurma.length} / {turma.capacidadeMaxima} ({ocupacaoPerc}%)
-                    </span>
-                  </div>
-                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        ocupacaoPerc >= 90
-                          ? 'bg-rose-500'
-                          : ocupacaoPerc >= 70
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                      }`}
-                      style={{ width: `${Math.min(100, ocupacaoPerc)}%` }}
-                    />
-                  </div>
-                </div>
+                {turma.codigo && <Selo>{turma.codigo}</Selo>}
               </div>
 
-              {/* Ações da Turma */}
-              <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
-                <button
-                  onClick={() => setTurmaAlunosModal(turma)}
-                  className="flex-1 flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 rounded-xl text-xs transition"
-                >
-                  <Users className="w-3.5 h-3.5" />
-                  Ver Alunos ({alunosNaTurma.length})
-                </button>
-
-                <button
-                  onClick={() => onPrintDiario(turma)}
-                  className="p-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition"
-                  title="Imprimir Lista de Presença da Turma"
-                >
-                  <Printer className="w-4 h-4" />
-                </button>
-
-                {['diretoria', 'secretaria'].includes(currentRole) && (
-                  <button
-                    onClick={() => handleOpenModal(turma)}
-                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
-                    title="Editar Turma"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                <div>
+                  <dt className="text-slate-500">Turno</dt>
+                  <dd className="text-slate-900">{turma.turno} • {turma.horario}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Sala</dt>
+                  <dd className="text-slate-900">{turma.sala || '—'}</dd>
+                </div>
+                <div className={podeEditar ? '' : 'col-span-2'}>
+                  <dt className="text-slate-500">Professora</dt>
+                  <dd className="text-slate-900 truncate">{turma.professorResponsavel || 'Não definida'}</dd>
+                </div>
+                {podeEditar && (
+                  <div>
+                    <dt className="text-slate-500">Mensalidade</dt>
+                    <dd className="text-slate-900 tabular-nums">{formatarMoeda(turma.mensalidadeSugerida)}</dd>
+                  </div>
                 )}
+              </dl>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Ocupação</span>
+                  <span className="tabular-nums text-slate-900 font-medium">
+                    {alunosNaTurma.length}/{turma.capacidadeMaxima} • {pct}%
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className={`h-full rounded-full ${corBarra(pct)}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                </div>
+                {pct >= 100 && <p className="text-[11px] text-rose-700">Turma lotada</p>}
               </div>
-            </div>
+
+              <div className="flex items-center gap-1.5 pt-3 border-t border-slate-100 mt-auto">
+                <Botao icone={Users} className="flex-1" onClick={() => setTurmaAlunosModal(turma)}>
+                  Ver alunos ({alunosNaTurma.length})
+                </Botao>
+                <BotaoIcone icone={Printer} rotulo="Imprimir lista de presença" className="w-10 h-10" onClick={() => onPrintDiario(turma)} />
+                {podeEditar && <BotaoIcone icone={Edit} rotulo="Editar turma" className="w-10 h-10" onClick={() => handleOpenModal(turma)} />}
+              </div>
+            </section>
           );
         })}
       </div>
 
-      {/* Modal Lista de Alunos da Turma */}
-      {turmaAlunosModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden border border-slate-100 animate-in fade-in zoom-in duration-200">
-            <div className="bg-slate-900 p-5 sm:p-6 text-white flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-orange-400 bg-orange-500/20 px-2.5 py-0.5 rounded-full">
-                  {turmaAlunosModal.nivel} • {turmaAlunosModal.turno}
-                </span>
-                <h3 className="text-lg font-black tracking-tight mt-1">
-                  Alunos da Turma {turmaAlunosModal.nome}
-                </h3>
-              </div>
-              <button
-                onClick={() => setTurmaAlunosModal(null)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Alunos da turma */}
+      <Janela
+        aberta={!!turmaAlunosModal}
+        onFechar={() => setTurmaAlunosModal(null)}
+        titulo={turmaAlunosModal ? `Alunos • ${turmaAlunosModal.nome}` : ''}
+        subtitulo={turmaAlunosModal ? `${turmaAlunosModal.turno} • ${listaModal.length} aluno(s)` : ''}
+        largura="lg"
+      >
+        {listaModal.length === 0 ? (
+          <Vazio titulo="Nenhum aluno nesta turma" />
+        ) : (
+          <ul className={`-mx-5 ${corp.divisor}`}>
+            {listaModal.map((aluno, idx) => (
+              <li key={aluno.id} className="flex items-start gap-3 px-5 py-3">
+                <span className="w-5 pt-0.5 text-xs tabular-nums text-slate-400">{idx + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900">{aluno.nome}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {formatarDataBR(aluno.dataNascimento)} • {aluno.idadeCalculada}
+                    {aluno.responsaveis?.mae?.nome ? ` • Mãe: ${aluno.responsaveis.mae.nome}` : ''}
+                  </p>
+                  {aluno.saudeERotina?.alergias && (
+                    <Selo tom="perigo" className="mt-1"><Heart className="w-3 h-3" /> Alergia: {aluno.saudeERotina.alergias}</Selo>
+                  )}
+                </div>
+                {aluno.status && aluno.status !== 'Ativo' && <Selo>{aluno.status}</Selo>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Janela>
 
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-3">
-              {students.filter((s) => s.turmaId === turmaAlunosModal.id).length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-6">Nenhum aluno matriculado nesta turma.</p>
-              ) : (
-                students
-                  .filter((s) => s.turmaId === turmaAlunosModal.id)
-                  .map((aluno, idx) => (
-                    <div
-                      key={aluno.id}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="w-6 text-slate-400 font-mono font-bold">{idx + 1}</span>
-                        <div>
-                          <p className="font-extrabold text-slate-900">{aluno.nome}</p>
-                          <p className="text-[11px] text-slate-500">
-                            Nasc: {formatarDataBR(aluno.dataNascimento)} • {aluno.idadeCalculada || 'Idade'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 sm:self-end">
-                        {aluno.saudeERotina?.alergias ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                            <Heart className="w-3 h-3 text-rose-500" />
-                            Alergia: {aluno.saudeERotina.alergias}
-                          </span>
-                        ) : null}
-
-                        <span className="text-[11px] text-slate-600 font-medium">
-                          {aluno.responsaveis?.mae?.nome ? `Mãe: ${aluno.responsaveis.mae.nome}` : ''}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-              )}
+      {/* Nova / editar turma */}
+      <Janela
+        aberta={modalAberto && podeEditar}
+        onFechar={() => setModalAberto(false)}
+        titulo={turmaEmEdicao ? 'Editar turma' : 'Nova turma'}
+        largura="lg"
+        rodape={
+          <div className="flex items-center gap-2">
+            {turmaEmEdicao && (
+              <Botao variante="perigo" icone={Trash2} onClick={excluirTurma} title={alunosNaEdicao > 0 ? 'Só é possível excluir turmas sem alunos' : 'Excluir turma'}>
+                Excluir
+              </Botao>
+            )}
+            <div className="ml-auto flex gap-2">
+              <Botao onClick={() => setModalAberto(false)}>Cancelar</Botao>
+              <Botao type="submit" form="form-turma" variante="primario" icone={CheckCircle}>Salvar</Botao>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Modal Nova / Editar Turma (Apenas Diretoria/Secretaria) */}
-      {modalAberto && ['diretoria', 'secretaria'].includes(currentRole) && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100 animate-in fade-in zoom-in duration-200">
-            <div className="bg-gradient-to-r from-orange-500 to-amber-500 p-6 text-white flex items-center justify-between">
-              <h3 className="text-lg font-black tracking-tight">
-                {turmaEmEdicao ? 'Editar Turma Escolar' : 'Cadastrar Nova Turma'}
-              </h3>
-              <button
-                onClick={() => setModalAberto(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSalvarTurma} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Nome da Turma *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Maternal, Jardim I..."
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Código</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: MAT, JD1"
-                    value={codigo}
-                    onChange={(e) => setCodigo(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nível de Ensino</label>
-                  <select
-                    value={nivel}
-                    onChange={(e) => setNivel(e.target.value as NivelEnsino)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium"
-                  >
-                    <option value="Educação Infantil">Educação Infantil</option>
-                    <option value="Ensino Fundamental I">Ensino Fundamental I</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Faixa Etária</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: 1 a 2 anos"
-                    value={faixaEtaria}
-                    onChange={(e) => setFaixaEtaria(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Turno</label>
-                  <select
-                    value={turno}
-                    onChange={(e) => setTurno(e.target.value as Turno)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  >
-                    <option value="Manhã">Manhã</option>
-                    <option value="Tarde">Tarde</option>
-                    <option value="Integral">Integral</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Horário de Aula</label>
-                  <input
-                    type="text"
-                    value={horario}
-                    onChange={(e) => setHorario(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Limite de Vagas</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="50"
-                    value={capacidade}
-                    onChange={(e) => setCapacidade(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
-                  />
-                </div>
-
-                <div className="col-span-2">
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Professor(a) Responsável</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Tia Juliana"
-                    value={professor}
-                    onChange={(e) => setProfessor(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Sala / Espaço</label>
-                  <input
-                    type="text"
-                    placeholder="Ex: Sala 01"
-                    value={sala}
-                    onChange={(e) => setSala(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Mensalidade Padrão (R$)</label>
-                  <input
-                    type="number"
-                    value={mensalidadeSugerida}
-                    onChange={(e) => setMensalidadeSugerida(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-emerald-700"
-                  />
-                </div>
-              </div>
-
-              <div className="border-t border-slate-200 pt-4 flex items-center justify-between">
-                {turmaEmEdicao && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (confirm('Deseja excluir esta turma?')) {
-                        deleteTurma(turmaEmEdicao.id);
-                        setModalAberto(false);
-                      }
-                    }}
-                    className="text-xs text-rose-600 font-bold hover:underline"
-                  >
-                    Excluir
-                  </button>
-                )}
-                <div className="flex items-center gap-2 ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => setModalAberto(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs font-bold"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shadow-md transition"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    Salvar Turma
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        }
+      >
+        <form id="form-turma" onSubmit={handleSalvarTurma} className="grid grid-cols-2 gap-3">
+          <label className="col-span-2 block">
+            <span className={`${corp.legenda} block mb-1`}>Nome da turma</span>
+            <input type="text" required placeholder="Ex.: Jardim I" value={nome} onChange={(e) => setNome(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Código</span>
+            <input type="text" placeholder="Ex.: JD1" value={codigo} onChange={(e) => setCodigo(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Nível</span>
+            <select value={nivel} onChange={(e) => setNivel(e.target.value as NivelEnsino)} className={corp.campo}>
+              <option value="Educação Infantil">Educação Infantil</option>
+              <option value="Ensino Fundamental I">Ensino Fundamental I</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Faixa etária</span>
+            <input type="text" placeholder="Ex.: 2 a 3 anos" value={faixaEtaria} onChange={(e) => setFaixaEtaria(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Turno</span>
+            <select value={turno} onChange={(e) => setTurno(e.target.value as Turno)} className={corp.campo}>
+              <option value="Manhã">Manhã</option>
+              <option value="Tarde">Tarde</option>
+              <option value="Integral">Integral</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Horário</span>
+            <input type="text" value={horario} onChange={(e) => setHorario(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Vagas</span>
+            <input type="number" min="1" max="50" inputMode="numeric" value={capacidade} onChange={(e) => setCapacidade(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="col-span-2 block">
+            <span className={`${corp.legenda} block mb-1`}>Professora responsável</span>
+            <input type="text" placeholder="Ex.: Tia Juliana" value={professor} onChange={(e) => setProfessor(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Sala</span>
+            <input type="text" placeholder="Ex.: Sala 01" value={sala} onChange={(e) => setSala(e.target.value)} className={corp.campo} />
+          </label>
+          <label className="block">
+            <span className={`${corp.legenda} block mb-1`}>Mensalidade (R$)</span>
+            <input type="number" min="0" step="0.01" inputMode="decimal" value={mensalidadeSugerida} onChange={(e) => setMensalidadeSugerida(e.target.value)} className={`${corp.campo} tabular-nums`} />
+          </label>
+          {turmaEmEdicao && alunosNaEdicao > 0 && (
+            <p className="col-span-2 text-[11px] text-slate-500">Esta turma tem {alunosNaEdicao} aluno(s); para excluí-la, mova-os para outra turma antes.</p>
+          )}
+        </form>
+      </Janela>
     </div>
   );
 };

@@ -3,23 +3,19 @@
 import React, { useState } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { EscolaConfig } from '@/types';
-import { VALOR_MATRICULA_PADRAO, VALOR_REMATRICULA_PADRAO } from '@/utils/helpers';
-import {
-  Settings,
-  Save,
-  Building,
-  CreditCard,
-  Phone,
-  CheckCircle,
-  MapPin,
-  Database,
-  Download,
-  Upload,
-  RefreshCw,
-  Trash2,
-  ShieldAlert,
-} from 'lucide-react';
+import { VALOR_MATRICULA_PADRAO, VALOR_REMATRICULA_PADRAO, formatarMoeda } from '@/utils/helpers';
+import { Save, Building, CreditCard, Phone, CheckCircle, MapPin, Database, Download, Upload, RefreshCw, Trash2, ShieldAlert, GraduationCap } from 'lucide-react';
+import { corp, PaginaCabecalho, Botao, Selo, Cartao } from '@/components/ui/corp';
 import { ModalConfirmacao } from '@/components/modals/ModalConfirmacao';
+
+// Rótulo de campo (fora do componente para não recriar os inputs a cada digitação)
+const Rotulo: React.FC<{ texto: string; children: React.ReactNode; className?: string; dica?: string }> = ({ texto, children, className = '', dica }) => (
+  <label className={`block ${className}`}>
+    <span className={`${corp.legenda} block mb-1`}>{texto}</span>
+    {children}
+    {dica && <span className="block text-[11px] text-slate-500 mt-1">{dica}</span>}
+  </label>
+);
 
 export const ConfiguracoesView: React.FC = () => {
   const {
@@ -58,338 +54,112 @@ export const ConfiguracoesView: React.FC = () => {
     reader.readAsText(file);
   };
 
+  const alterado = JSON.stringify(formData) !== JSON.stringify(config);
+  const campo = (k: keyof EscolaConfig) => ({
+    value: (formData[k] as string | number | undefined) ?? '',
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, [k]: e.target.value }),
+    className: corp.campo,
+  });
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Configurações da Escola & Sistema
-          </h1>
-          <p className="text-slate-500 text-xs mt-0.5">
-            Dados cadastrais oficiais para impressão de fichas timbradas, recibos e cobrança via PIX.
-          </p>
-        </div>
+    <div className={`${corp.pagina} ${alterado ? 'pb-28' : ''}`}>
+      <PaginaCabecalho
+        titulo="Configurações"
+        subtitulo="Dados da escola usados em fichas, recibos, carnês e cobranças por PIX"
+        acoes={salvo ? <Selo tom="sucesso" className="col-span-2 sm:col-span-1 justify-center min-h-[32px]"><CheckCircle className="w-3.5 h-3.5" /> Alterações salvas</Selo> : undefined}
+      />
 
-        {salvo && (
-          <div className="inline-flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-full text-xs font-bold shadow-md animate-in fade-in">
-            <CheckCircle className="w-4 h-4" />
-            Configurações Salvas com Sucesso!
+      <form id="form-config" onSubmit={handleSubmit} className="space-y-4">
+        <Cartao titulo={<span className="inline-flex items-center gap-2"><Building className="w-4 h-4 text-slate-400" /> Escola</span>}>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Rotulo texto="Nome de exibição" className="sm:col-span-2"><input type="text" required {...campo('nome')} /></Rotulo>
+            <Rotulo texto="CNPJ"><input type="text" required {...campo('cnpj')} /></Rotulo>
+            <Rotulo texto="Ato / resolução de autorização" className="sm:col-span-3"><input type="text" {...campo('resolucao')} /></Rotulo>
           </div>
-        )}
-      </div>
+        </Cartao>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Dados Institucionais e Regulamentares */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-sm space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <Building className="w-5 h-5 text-orange-500" />
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-              Identificação Institucional & Regulamentação
-            </h2>
+        <Cartao titulo={<span className="inline-flex items-center gap-2"><GraduationCap className="w-4 h-4 text-slate-400" /> Ano letivo e cobrança</span>}
+          descricao="Janeiro sem mensalidade (escola fechada); mensalidades de fevereiro a dezembro.">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Rotulo texto="Ano letivo ativo"><input type="text" inputMode="numeric" {...campo('anoLetivoAtivo')} /></Rotulo>
+            <Rotulo texto="Matrícula – aluno novo (R$)" dica={`Vazio = ${formatarMoeda(VALOR_MATRICULA_PADRAO)}`}>
+              <input type="number" min={0} step="0.01" inputMode="decimal" className={`${corp.campo} tabular-nums`}
+                value={formData.valorMatricula || ''} placeholder={String(VALOR_MATRICULA_PADRAO).replace('.', ',')}
+                onChange={(e) => setFormData({ ...formData, valorMatricula: Number(e.target.value) || 0 })} />
+            </Rotulo>
+            <Rotulo texto="Rematrícula (R$)" dica={`Vazio = ${formatarMoeda(VALOR_REMATRICULA_PADRAO)}`}>
+              <input type="number" min={0} step="0.01" inputMode="decimal" className={`${corp.campo} tabular-nums`}
+                value={formData.valorRematricula || ''} placeholder={String(VALOR_REMATRICULA_PADRAO).replace('.', ',')}
+                onChange={(e) => setFormData({ ...formData, valorRematricula: Number(e.target.value) || 0 })} />
+            </Rotulo>
           </div>
+        </Cartao>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Nome de Exibição da Escola *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.nome}
-                onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">CNPJ Oficial *</label>
-              <input
-                type="text"
-                required
-                value={formData.cnpj}
-                onChange={(e) => setFormData({ ...formData, cnpj: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Ato / Resolução do CME de Autorização
-              </label>
-              <input
-                type="text"
-                value={formData.resolucao}
-                onChange={(e) => setFormData({ ...formData, resolucao: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Ano Letivo Ativo</label>
-              <input
-                type="text"
-                value={formData.anoLetivoAtivo}
-                onChange={(e) => setFormData({ ...formData, anoLetivoAtivo: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Valor da Matrícula – aluno novo (R$)</label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={formData.valorMatricula || ''}
-                placeholder={String(VALOR_MATRICULA_PADRAO).replace('.', ',')}
-                onChange={(e) => setFormData({ ...formData, valorMatricula: Number(e.target.value) || 0 })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Valor da Rematrícula (R$)</label>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={formData.valorRematricula || ''}
-                placeholder={String(VALOR_REMATRICULA_PADRAO).replace('.', ',')}
-                onChange={(e) => setFormData({ ...formData, valorRematricula: Number(e.target.value) || 0 })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold font-mono"
-              />
-              <p className="text-[10px] text-slate-500 mt-1">
-                Sem mensalidade em janeiro (escola fechada). Mensalidades de fevereiro a dezembro. Campos vazios usam R$ 395,50 (matrícula) e R$ 276,50 (rematrícula).
-              </p>
-            </div>
+        <Cartao titulo={<span className="inline-flex items-center gap-2"><MapPin className="w-4 h-4 text-slate-400" /> Endereço</span>}>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Rotulo texto="Rua e número" className="col-span-2"><input type="text" {...campo('endereco')} /></Rotulo>
+            <Rotulo texto="Bairro" className="col-span-2 sm:col-span-1"><input type="text" {...campo('bairro')} /></Rotulo>
+            <Rotulo texto="CEP"><input type="text" inputMode="numeric" {...campo('cep')} /></Rotulo>
+            <Rotulo texto="Cidade" className="col-span-1 sm:col-span-3"><input type="text" {...campo('cidade')} /></Rotulo>
+            <Rotulo texto="UF"><input type="text" maxLength={2} {...campo('uf')} /></Rotulo>
           </div>
-        </div>
+        </Cartao>
 
-        {/* Endereço da Sede */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-sm space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <MapPin className="w-5 h-5 text-orange-500" />
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-              Localização da Sede
-            </h2>
+        <Cartao titulo={<span className="inline-flex items-center gap-2"><Phone className="w-4 h-4 text-slate-400" /> Contatos</span>}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Rotulo texto="WhatsApp principal" dica="Usado nos botões de WhatsApp para os pais"><input type="tel" required {...campo('telefonePrincipal')} /></Rotulo>
+            <Rotulo texto="Telefone secundário"><input type="tel" {...campo('telefoneSecundario')} /></Rotulo>
+            <Rotulo texto="E-mail"><input type="email" {...campo('email')} /></Rotulo>
+            <Rotulo texto="Instagram"><input type="text" {...campo('instagram')} /></Rotulo>
           </div>
+        </Cartao>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Logradouro / Rua</label>
-              <input
-                type="text"
-                value={formData.endereco}
-                onChange={(e) => setFormData({ ...formData, endereco: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Bairro</label>
-              <input
-                type="text"
-                value={formData.bairro}
-                onChange={(e) => setFormData({ ...formData, bairro: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">CEP</label>
-              <input
-                type="text"
-                value={formData.cep}
-                onChange={(e) => setFormData({ ...formData, cep: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Cidade</label>
-              <input
-                type="text"
-                value={formData.cidade}
-                onChange={(e) => setFormData({ ...formData, cidade: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">UF / Estado</label>
-              <input
-                type="text"
-                value={formData.uf}
-                onChange={(e) => setFormData({ ...formData, uf: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
-              />
-            </div>
+        <Cartao titulo={<span className="inline-flex items-center gap-2"><CreditCard className="w-4 h-4 text-slate-400" /> PIX da escola</span>}
+          descricao="Aparece no portal dos pais, nos carnês e nas mensagens de cobrança.">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Rotulo texto="Chave PIX"><input type="text" required {...campo('chavePix')} /></Rotulo>
+            <Rotulo texto="Banco"><input type="text" {...campo('bancoPix')} /></Rotulo>
+            <Rotulo texto="Titular"><input type="text" {...campo('titularPix')} /></Rotulo>
           </div>
-        </div>
+        </Cartao>
 
-        {/* Contatos & Canais Oficiais */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-sm space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <Phone className="w-5 h-5 text-orange-500" />
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-              Contatos Telefônicos & Canais Digitais
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                WhatsApp Principal *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.telefonePrincipal}
-                onChange={(e) => setFormData({ ...formData, telefonePrincipal: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Telefone Secundário</label>
-              <input
-                type="text"
-                value={formData.telefoneSecundario}
-                onChange={(e) => setFormData({ ...formData, telefoneSecundario: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">E-mail da Escola</label>
-              <input
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Instagram (@)</label>
-              <input
-                type="text"
-                value={formData.instagram}
-                onChange={(e) => setFormData({ ...formData, instagram: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Dados de Pagamento e PIX */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-sm space-y-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <CreditCard className="w-5 h-5 text-emerald-600" />
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-              Dados Financeiros & Chave PIX Oficial
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Chave PIX da Escola *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.chavePix}
-                onChange={(e) => setFormData({ ...formData, chavePix: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-emerald-800"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Banco / Instituição</label>
-              <input
-                type="text"
-                value={formData.bancoPix}
-                onChange={(e) => setFormData({ ...formData, bancoPix: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Titular da Conta</label>
-              <input
-                type="text"
-                value={formData.titularPix}
-                onChange={(e) => setFormData({ ...formData, titularPix: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Botão Salvar Configurações */}
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            className="flex items-center gap-2 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-black px-8 py-3.5 rounded-2xl text-sm shadow-xl shadow-orange-500/20 transition transform active:scale-95"
-          >
-            <Save className="w-5 h-5" />
-            Salvar Configurações
-          </button>
+        <div className="hidden sm:flex justify-end">
+          <Botao type="submit" variante="primario" icone={Save} disabled={!alterado}>Salvar alterações</Botao>
         </div>
       </form>
 
-      {/* Seção de Backup, Restauração e Manutenção com Confirmação */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-100 shadow-sm space-y-5">
-        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-          <Database className="w-5 h-5 text-indigo-600" />
-          <div>
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-              Backup, Restauração & Manutenção dos Dados
-            </h2>
-            <p className="text-xs text-slate-500">
-              Exporte todos os dados cadastrais e financeiros para segurança ou restaure versões anteriores.
+      {/* Barra fixa de salvar (aparece quando há alterações) */}
+      {alterado && (
+        <div className="sm:hidden fixed inset-x-0 bottom-0 z-40 bg-white border-t border-slate-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+          <span className="flex-1 text-xs text-slate-600">Alterações não salvas</span>
+          <Botao onClick={() => setFormData(config)}>Descartar</Botao>
+          <Botao type="submit" form="form-config" variante="primario" icone={Save}>Salvar</Botao>
+        </div>
+      )}
+
+      {/* Backup e manutenção */}
+      <Cartao titulo={<span className="inline-flex items-center gap-2"><Database className="w-4 h-4 text-slate-400" /> Backup</span>}
+        descricao="Baixa uma cópia de todos os dados (alunos, mensalidades, despesas, chamadas, notas e avisos) em arquivo.">
+        <Botao icone={Download} onClick={exportarBackup}>Exportar backup (JSON)</Botao>
+
+        <details className="mt-4 rounded-lg border border-slate-200">
+          <summary className="cursor-pointer select-none px-3 py-2.5 text-xs font-semibold text-slate-700">Manutenção avançada</summary>
+          <div className="px-3 pb-3 space-y-3">
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 flex gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              Estas opções mudam apenas o que aparece <strong>neste aparelho</strong>; o banco de dados não é alterado e os dados reais voltam na próxima atualização. Evite editar qualquer coisa enquanto estiverem ativas.
             </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 min-h-[40px] text-xs font-semibold text-slate-800 cursor-pointer">
+                <Upload className="w-4 h-4" /> Abrir backup
+                <input type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
+              </label>
+              <Botao icone={RefreshCw} onClick={() => setIsReloadRealDataConfirmOpen(true)}>Dados da planilha</Botao>
+              <Botao variante="perigo" icone={Trash2} onClick={() => setIsResetConfirmOpen(true)}>Dados de demonstração</Botao>
+            </div>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <button
-            type="button"
-            onClick={exportarBackup}
-            className="flex items-center justify-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold p-3.5 rounded-2xl text-xs transition border border-indigo-100"
-          >
-            <Download className="w-4 h-4" />
-            Exportar Backup JSON
-          </button>
-
-          <label className="flex items-center justify-center gap-2 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold p-3.5 rounded-2xl text-xs transition border border-slate-200 cursor-pointer text-center">
-            <Upload className="w-4 h-4" />
-            Restaurar Backup
-            <input type="file" accept=".json" onChange={handleFileUpload} className="hidden" />
-          </label>
-
-          <button
-            type="button"
-            onClick={() => setIsReloadRealDataConfirmOpen(true)}
-            className="flex items-center justify-center gap-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold p-3.5 rounded-2xl text-xs transition border border-amber-200"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Recarregar 83 Alunos 2026
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsResetConfirmOpen(true)}
-            className="flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold p-3.5 rounded-2xl text-xs transition border border-rose-200"
-          >
-            <Trash2 className="w-4 h-4" />
-            Restaurar Padrões Iniciais
-          </button>
-        </div>
-      </div>
+        </details>
+      </Cartao>
 
       {/* Modal de Confirmação: Recarregar 83 Alunos */}
       <ModalConfirmacao
@@ -399,16 +169,16 @@ export const ConfiguracoesView: React.FC = () => {
           carregarDadosReaisDaPlanilha();
           setIsReloadRealDataConfirmOpen(false);
         }}
-        title="Recarregar Base Oficial de 83 Alunos?"
+        title="Carregar dados da planilha neste aparelho?"
         description={
           <div>
-            Esta ação sincronizará novamente o sistema com todos os <strong>83 alunos reais</strong> e despesas oficiais de 2026 extraídos da planilha da escola.
+            Mostra neste aparelho os alunos e mensalidades da planilha original da escola.
             <p className="mt-2 text-slate-500 text-xs">
-              Modificações manuais não salvas em backup poderão ser sobrescritas.
+              O banco de dados não é alterado: na próxima atualização, os dados reais voltam a aparecer.
             </p>
           </div>
         }
-        confirmText="Sim, Recarregar Base"
+        confirmText="Carregar"
         cancelText="Cancelar"
         variant="warning"
       />
@@ -421,16 +191,16 @@ export const ConfiguracoesView: React.FC = () => {
           resetarDados();
           setIsResetConfirmOpen(false);
         }}
-        title="Restaurar Configurações e Dados Padrão?"
+        title="Mostrar dados de demonstração neste aparelho?"
         description={
           <div>
-            Tem certeza que deseja resetar o banco de dados local para os dados de demonstração iniciais?
+            A tela passa a mostrar alunos fictícios de demonstração.
             <div className="mt-3 p-3 bg-rose-50 rounded-xl border border-rose-200 text-rose-800 text-xs">
-              <strong>⚠️ Atenção:</strong> Todos os registros atuais de frequência, pagamentos e novos alunos cadastrados serão apagados.
+              O banco de dados não é apagado, mas <strong>não edite nada</strong> enquanto os dados de demonstração estiverem na tela: as alterações seriam gravadas no banco real.
             </div>
           </div>
         }
-        confirmText="Sim, Resetar Tudo"
+        confirmText="Mostrar demonstração"
         cancelText="Cancelar"
         variant="danger"
       />
