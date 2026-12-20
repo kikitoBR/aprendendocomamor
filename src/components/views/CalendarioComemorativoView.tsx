@@ -9,7 +9,8 @@ import {
   datasComemorativasDoAno,
 } from '@/data/datasComemorativas';
 import { dataLocalISO, formatarDataBR, mesesAno } from '@/utils/helpers';
-import { CalendarHeart, ChevronLeft, ChevronRight, Plus, Trash2, Cake, Lightbulb, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Cake, Lightbulb } from 'lucide-react';
+import { corp, PaginaCabecalho, Botao, BotaoIcone, Selo, Cartao, Vazio, Janela } from '@/components/ui/corp';
 
 interface DataEscola {
   id: string;
@@ -213,122 +214,73 @@ export const CalendarioComemorativoView: React.FC = () => {
   const nomeMes = mesesAno().find((m) => m.index === mes)?.nome || '';
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Cabeçalho */}
-      <div className="bg-gradient-to-r from-fuchsia-600 via-rose-500 to-orange-500 rounded-3xl p-6 sm:p-8 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-[11px] font-bold">
-              <CalendarHeart className="w-3.5 h-3.5" /> Uso interno • Professores e Secretaria
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Calendário de Datas Comemorativas</h1>
-            <p className="text-xs sm:text-sm text-white/90 max-w-2xl">
-              Planeje as atividades do ano: feriados, datas pedagógicas, festas da família e aniversários dos alunos.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFormAberto((v) => !v)}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white text-rose-600 px-4 py-2.5 text-xs font-black shadow-md hover:bg-rose-50 shrink-0"
-          >
-            {formAberto ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            {formAberto ? 'Fechar' : 'Nova data da escola'}
-          </button>
-        </div>
-      </div>
-
-      {/* Formulário de nova data */}
-      {formAberto && (
-        <form onSubmit={salvarData} className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-6 gap-3 text-xs">
-          <label className="sm:col-span-3 block">
-            <span className="font-bold text-slate-700 block uppercase text-[10px] mb-1">Título *</span>
-            <input required value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} placeholder="Ex.: Festa da Família" className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-300" />
-          </label>
-          <label className="sm:col-span-2 block">
-            <span className="font-bold text-slate-700 block uppercase text-[10px] mb-1">Data *</span>
-            <input required type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-300" />
-          </label>
-          <label className="sm:col-span-1 block">
-            <span className="font-bold text-slate-700 block uppercase text-[10px] mb-1">Emoji</span>
-            <input value={form.emoji} maxLength={4} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-center focus:outline-none focus:ring-2 focus:ring-rose-300" />
-          </label>
-          <label className="sm:col-span-2 block">
-            <span className="font-bold text-slate-700 block uppercase text-[10px] mb-1">Categoria</span>
-            <select value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value as CategoriaData })} className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-rose-300">
-              {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className="sm:col-span-4 block">
-            <span className="font-bold text-slate-700 block uppercase text-[10px] mb-1">Sugestão de atividade (opcional)</span>
-            <input value={form.sugestao} onChange={(e) => setForm({ ...form, sugestao: e.target.value })} placeholder="Ex.: apresentação das turmas no pátio" className="w-full rounded-xl border border-slate-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-300" />
-          </label>
-          <label className="sm:col-span-4 flex items-center gap-2 font-semibold text-slate-700">
-            <input type="checkbox" checked={form.recorrente} onChange={(e) => setForm({ ...form, recorrente: e.target.checked })} className="h-4 w-4 accent-rose-500" />
-            Repetir todo ano nesta mesma data
-          </label>
-          <div className="sm:col-span-2 flex justify-end">
-            <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-4 py-2 font-black text-white hover:bg-rose-600">
-              <Plus className="w-3.5 h-3.5" /> Adicionar ao calendário
-            </button>
-          </div>
-        </form>
-      )}
+    <div className={corp.pagina}>
+      <PaginaCabecalho
+        titulo="Datas comemorativas"
+        subtitulo="Uso interno: feriados, datas pedagógicas, festas da família e aniversários dos alunos"
+        acoes={
+          <Botao variante="primario" icone={Plus} onClick={() => setFormAberto(true)} className="col-span-2 sm:col-span-1">
+            Nova data da escola
+          </Botao>
+        }
+      />
 
       {/* Próximas datas */}
       {proximas.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 space-y-2">
-          <p className="text-[10px] font-black uppercase tracking-wider text-amber-900">Próximos 30 dias</p>
-          <ul className="flex flex-wrap gap-2">
+        <Cartao titulo="Próximos 30 dias" semPadding>
+          <ul className="flex flex-wrap gap-2 px-4 py-3">
             {proximas.map((d) => (
-              <li key={d.id} className="rounded-xl bg-white border border-amber-200 px-3 py-1.5 text-[11px] font-bold text-slate-800">
-                {d.emoji} {formatarDataBR(d.data).slice(0, 5)} • {d.titulo}
+              <li key={d.id} className="min-w-0 max-w-full rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                <span className="font-semibold text-slate-900 tabular-nums">{formatarDataBR(d.data).slice(0, 5)}</span>
+                <span className="text-slate-600"> · {d.emoji} {d.titulo}</span>
               </li>
             ))}
           </ul>
-        </div>
+        </Cartao>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Calendário do mês */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-4 sm:p-6 border border-slate-100 shadow-sm space-y-4">
+        <section className={`lg:col-span-2 ${corp.cartao} p-4 space-y-4`}>
           <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => navegarMes(-1)} aria-label="Mês anterior" className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <h2 className="text-base sm:text-lg font-black text-slate-900">{nomeMes} de {ano}</h2>
-            <button type="button" onClick={() => navegarMes(1)} aria-label="Próximo mês" className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50">
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            <BotaoIcone icone={ChevronLeft} rotulo="Mês anterior" onClick={() => navegarMes(-1)} className="w-10 h-10" />
+            <h2 className="text-base font-semibold text-slate-900">{nomeMes} de {ano}</h2>
+            <BotaoIcone icone={ChevronRight} rotulo="Próximo mês" onClick={() => navegarMes(1)} className="w-10 h-10" />
           </div>
 
-          {/* Filtros */}
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIAS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => alternarCategoria(c)}
-                className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                  categoriasAtivas.includes(c) ? CORES_CATEGORIA[c] : 'bg-white text-slate-400 border-slate-200 line-through'
-                }`}
-              >
-                {c}
-              </button>
-            ))}
+          {/* Filtros de categoria */}
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categorias exibidas">
+            {CATEGORIAS.map((c) => {
+              const ativo = categoriasAtivas.includes(c);
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => alternarCategoria(c)}
+                  className={`rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
+                    ativo ? CORES_CATEGORIA[c] : 'bg-white text-slate-400 border-slate-200 line-through'
+                  }`}
+                >
+                  {c}
+                </button>
+              );
+            })}
             <button
               type="button"
+              aria-pressed={mostrarAniversarios}
               onClick={() => setMostrarAniversarios((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition ${
                 mostrarAniversarios ? 'bg-orange-100 text-orange-800 border-orange-200' : 'bg-white text-slate-400 border-slate-200 line-through'
               }`}
             >
-              <Cake className="w-3 h-3" /> Aniversários dos alunos
+              <Cake className="w-3 h-3" /> Aniversários
             </button>
           </div>
 
           <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {DIAS_SEMANA.map((d) => (
-              <div key={d} className="text-center text-[10px] font-black uppercase text-slate-400 py-1">{d}</div>
+              <div key={d} className="text-center text-[10px] font-medium uppercase tracking-wide text-slate-400 py-1">{d}</div>
             ))}
             {celulas.map((dataCel, idx) => {
               if (!dataCel) return <div key={`vazio-${idx}`} />;
@@ -340,19 +292,29 @@ export const CalendarioComemorativoView: React.FC = () => {
                 <button
                   key={dataCel}
                   type="button"
+                  aria-pressed={selecionado}
+                  aria-label={`${formatarDataBR(dataCel)}${eventos.length ? `, ${eventos.length} data${eventos.length > 1 ? 's' : ''}` : ''}`}
                   onClick={() => setDiaSelecionado(selecionado ? null : dataCel)}
-                  className={`min-h-[52px] sm:min-h-[76px] rounded-xl border p-1 sm:p-1.5 text-left align-top flex flex-col gap-0.5 transition ${
-                    selecionado ? 'border-rose-400 ring-2 ring-rose-200 bg-rose-50' : eventos.length ? 'border-slate-200 bg-slate-50 hover:bg-rose-50' : 'border-slate-100 hover:bg-slate-50'
+                  className={`min-h-[52px] sm:min-h-[76px] rounded-lg border p-1 sm:p-1.5 text-left flex flex-col gap-0.5 transition ${
+                    selecionado
+                      ? 'border-slate-900 ring-1 ring-slate-900'
+                      : eventos.length
+                      ? 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                      : 'border-slate-100 hover:bg-slate-50'
                   }`}
                 >
-                  <span className={`text-[11px] font-black ${ehHoje ? 'bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center' : temFeriado ? 'text-rose-600' : 'text-slate-700'}`}>
+                  <span
+                    className={`text-[11px] font-semibold tabular-nums ${
+                      ehHoje ? 'bg-slate-900 text-white rounded-full w-5 h-5 flex items-center justify-center' : temFeriado ? 'text-rose-600' : 'text-slate-700'
+                    }`}
+                  >
                     {Number(dataCel.slice(8))}
                   </span>
                   <span className="flex flex-wrap gap-0.5 text-xs leading-none">
                     {eventos.slice(0, 3).map((e) => (
                       <span key={e.id} title={e.titulo}>{e.emoji}</span>
                     ))}
-                    {eventos.length > 3 && <span className="text-[9px] font-bold text-slate-500">+{eventos.length - 3}</span>}
+                    {eventos.length > 3 && <span className="text-[9px] font-semibold text-slate-500">+{eventos.length - 3}</span>}
                   </span>
                   <span className="hidden sm:block text-[9px] leading-tight text-slate-600 line-clamp-2">
                     {eventos.filter((e) => !e.aniversario)[0]?.titulo || ''}
@@ -361,49 +323,41 @@ export const CalendarioComemorativoView: React.FC = () => {
               );
             })}
           </div>
-        </div>
+        </section>
 
         {/* Lista do mês / dia */}
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-extrabold text-sm text-slate-900 uppercase tracking-wider">
-              {diaSelecionado ? formatarDataBR(diaSelecionado) : `Datas de ${nomeMes}`}
-            </h3>
-            {diaSelecionado && (
-              <button type="button" onClick={() => setDiaSelecionado(null)} className="text-[10px] font-bold text-rose-600 hover:underline">
-                Ver mês inteiro
-              </button>
-            )}
-          </div>
-
+        <Cartao
+          semPadding
+          titulo={diaSelecionado ? formatarDataBR(diaSelecionado) : `Datas de ${nomeMes}`}
+          descricao={`${listaDetalhe.length} data${listaDetalhe.length === 1 ? '' : 's'}`}
+          acao={diaSelecionado ? <Botao compacto variante="fantasma" onClick={() => setDiaSelecionado(null)}>Ver o mês</Botao> : undefined}
+        >
           {listaDetalhe.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhuma data {diaSelecionado ? 'neste dia' : 'neste mês'}.</p>
+            <Vazio titulo={`Nenhuma data ${diaSelecionado ? 'neste dia' : 'neste mês'}`} />
           ) : (
-            <ul className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
+            <ul className={`${corp.divisor} lg:max-h-[600px] lg:overflow-y-auto`}>
               {listaDetalhe.map((d) => (
-                <li key={d.id} className="rounded-2xl border border-slate-200 p-3 space-y-1">
+                <li key={d.id} className="px-4 py-3 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-black text-slate-900">
-                      <span className="mr-1">{d.emoji}</span>
+                    <p className="text-sm font-medium text-slate-900">
+                      <span className="mr-1.5">{d.emoji}</span>
                       {d.titulo}
                     </p>
                     {d.personalizada && (
-                      <button type="button" onClick={() => excluirData(d.id, d.titulo)} aria-label={`Remover ${d.titulo}`} className="text-slate-400 hover:text-rose-600 shrink-0">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <BotaoIcone icone={Trash2} rotulo={`Remover ${d.titulo}`} tom="perigo" onClick={() => excluirData(d.id, d.titulo)} className="-mt-1 -mr-1" />
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                    <span className="font-bold text-slate-500">{formatarDataBR(d.data)}</span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-slate-500 tabular-nums">{formatarDataBR(d.data)}</span>
                     {d.aniversario ? (
-                      <span className="rounded-full border px-2 py-0.5 font-bold bg-orange-100 text-orange-800 border-orange-200">{d.alunoTurma}</span>
+                      <span className="rounded-md border px-1.5 py-0.5 font-semibold bg-orange-100 text-orange-800 border-orange-200">{d.alunoTurma}</span>
                     ) : (
-                      <span className={`rounded-full border px-2 py-0.5 font-bold ${CORES_CATEGORIA[d.categoria]}`}>{d.categoria}</span>
+                      <span className={`rounded-md border px-1.5 py-0.5 font-semibold ${CORES_CATEGORIA[d.categoria]}`}>{d.categoria}</span>
                     )}
-                    {d.personalizada && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600">Data da escola</span>}
+                    {d.personalizada && <Selo>Data da escola</Selo>}
                   </div>
                   {d.sugestao && (
-                    <p className="text-[11px] text-slate-600 flex gap-1">
+                    <p className="text-xs text-slate-600 flex gap-1.5">
                       <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-px" />
                       {d.sugestao}
                     </p>
@@ -412,8 +366,51 @@ export const CalendarioComemorativoView: React.FC = () => {
               ))}
             </ul>
           )}
-        </div>
+        </Cartao>
       </div>
+
+      {/* Nova data da escola */}
+      <Janela
+        aberta={formAberto}
+        titulo="Nova data da escola"
+        subtitulo="Aparece no calendário para professores, secretaria e direção."
+        onFechar={() => setFormAberto(false)}
+        rodape={
+          <div className="flex gap-2 justify-end">
+            <Botao variante="fantasma" onClick={() => setFormAberto(false)}>Cancelar</Botao>
+            <Botao type="submit" form="form-data-escola" variante="primario" icone={Plus}>Adicionar</Botao>
+          </div>
+        }
+      >
+        <form id="form-data-escola" onSubmit={salvarData} className="grid grid-cols-4 gap-3">
+          <label className="col-span-4 block">
+            <span className={`block mb-1.5 ${corp.legenda}`}>Título *</span>
+            <input required value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} placeholder="Ex.: Festa da Família" className={corp.campo} />
+          </label>
+          <label className="col-span-3 block">
+            <span className={`block mb-1.5 ${corp.legenda}`}>Data *</span>
+            <input required type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} className={corp.campo} />
+          </label>
+          <label className="col-span-1 block">
+            <span className={`block mb-1.5 ${corp.legenda}`}>Emoji</span>
+            <input value={form.emoji} maxLength={4} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className={`${corp.campo} text-center`} />
+          </label>
+          <label className="col-span-4 block">
+            <span className={`block mb-1.5 ${corp.legenda}`}>Categoria</span>
+            <select value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value as CategoriaData })} className={corp.campo}>
+              {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="col-span-4 block">
+            <span className={`block mb-1.5 ${corp.legenda}`}>Sugestão de atividade (opcional)</span>
+            <input value={form.sugestao} onChange={(e) => setForm({ ...form, sugestao: e.target.value })} placeholder="Ex.: apresentação das turmas no pátio" className={corp.campo} />
+          </label>
+          <label className="col-span-4 flex items-center gap-2 text-sm text-slate-700 min-h-[40px]">
+            <input type="checkbox" checked={form.recorrente} onChange={(e) => setForm({ ...form, recorrente: e.target.checked })} className="h-4 w-4 accent-slate-900" />
+            Repetir todo ano nesta mesma data
+          </label>
+        </form>
+      </Janela>
     </div>
   );
 };

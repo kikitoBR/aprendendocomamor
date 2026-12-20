@@ -4,31 +4,8 @@ import React, { useState, useMemo } from 'react';
 import { useSchool } from '@/context/SchoolContext';
 import { EventoEscolar, ParticipanteEvento, RespostaEnquete, FormaPagamento } from '@/types';
 import { formatarMoeda, formatarDataBR, linkWhatsApp, normalizarTexto } from '@/utils/helpers';
-import {
-  Sparkles,
-  Calendar,
-  Clock,
-  MapPin,
-  Users,
-  DollarSign,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  Plus,
-  Printer,
-  Edit2,
-  Trash2,
-  Check,
-  Search,
-  Filter,
-  CreditCard,
-  MessageCircle,
-  TrendingUp,
-  Award,
-  ChevronRight,
-  HelpCircle,
-  PartyPopper,
-} from 'lucide-react';
+import { Calendar, Clock, MapPin, DollarSign, CheckCircle2, XCircle, Plus, Printer, Edit2, Trash2, Check, Search, MessageCircle, TrendingUp, HelpCircle } from 'lucide-react';
+import { corp, PaginaCabecalho, Botao, BotaoIcone, Selo, Cartao, Vazio, Avatar, Indicador, type TomSelo } from '@/components/ui/corp';
 import { ModalNovoEvento } from '@/components/modals/ModalNovoEvento';
 import { ModalBaixaEvento } from '@/components/modals/ModalBaixaEvento';
 import { ModalConfirmacao } from '@/components/modals/ModalConfirmacao';
@@ -42,7 +19,6 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
     eventos,
     turmas,
     students,
-    config,
     currentRole,
     addEvento,
     updateEvento,
@@ -51,7 +27,6 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
     confirmarEvento,
     registrarPagamentoEvento,
     estornarPagamentoEvento,
-    notify,
   } = useSchool();
 
   // Permissão financeira (apenas diretoria e secretaria)
@@ -207,713 +182,382 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
     );
   };
 
+  const ehGestao = ['diretoria', 'secretaria'].includes(currentRole);
+  const ehEquipe = ['diretoria', 'secretaria', 'professor'].includes(currentRole);
+  const mostraFinanceiro = !!currentEvento?.ePago && podeVerFinanceiro;
+  const filtrosAtivos = filtroTurma !== 'todas' || filtroResposta !== 'todos' || filtroPagamento !== 'todos' || buscaAluno.trim() !== '';
+  const limparFiltros = () => {
+    setFiltroTurma('todas');
+    setFiltroResposta('todos');
+    setFiltroPagamento('todos');
+    setBuscaAluno('');
+  };
+  const pct = (n: number) => (stats.total > 0 ? Math.round((n / stats.total) * 100) : 0);
+  const msgWhats = (nome: string) =>
+    `Olá! Estamos confirmando a participação do(a) ${nome} no evento escolar "${currentEvento?.titulo}". Aguardamos o seu retorno na enquete!`;
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      
-      {/* CABEÇALHO DA VIEW */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-violet-600 to-amber-500 flex items-center justify-center text-white shadow-md">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                Eventos & Enquetes Escolares
-                <span className="text-xs bg-violet-100 text-violet-800 font-bold px-2.5 py-0.5 rounded-full border border-violet-200">
-                  {eventos.length} no total
-                </span>
-              </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                {podeVerFinanceiro
-                  ? 'Gestão de eventos, enquetes de adesão dos pais, controle de pagamentos e emissão de listas de embarque'
-                  : 'Gestão de eventos, enquetes de adesão dos pais, quórum de presença e emissão de listas de embarque'}
-              </p>
-            </div>
-          </div>
+    <div className={corp.pagina}>
+      <PaginaCabecalho
+        titulo="Eventos e enquetes"
+        subtitulo={
+          podeVerFinanceiro
+            ? 'Adesão dos pais, pagamentos e listas de embarque'
+            : 'Adesão dos pais, quórum e listas de embarque'
+        }
+        acoes={
+          <>
+            {currentEvento && onPrintEvento && (
+              <Botao icone={Printer} onClick={() => onPrintEvento(currentEvento)} className={ehGestao ? '' : 'col-span-2 sm:col-span-1'}>
+                Lista de embarque
+              </Botao>
+            )}
+            {ehGestao && (
+              <Botao variante="primario" icone={Plus} onClick={handleOpenNovoEvento} className={currentEvento && onPrintEvento ? '' : 'col-span-2 sm:col-span-1'}>
+                Novo evento
+              </Botao>
+            )}
+          </>
+        }
+      />
+
+      {/* Seletor de eventos */}
+      {eventos.length === 0 ? (
+        <div className={corp.cartao}>
+          <Vazio
+            titulo="Nenhum evento cadastrado"
+            descricao="Crie um evento para abrir a enquete de participação para as famílias."
+            acao={ehGestao ? <Botao variante="primario" icone={Plus} onClick={handleOpenNovoEvento}>Novo evento</Botao> : undefined}
+          />
         </div>
-
-        {/* Ações Globais */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {currentEvento && onPrintEvento && (
-            <button
-              onClick={() => onPrintEvento(currentEvento)}
-              className="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl font-extrabold text-xs transition cursor-pointer border border-slate-200"
-              title="Imprimir Lista de Embarque e Presença A4"
-            >
-              <Printer className="w-4 h-4 text-slate-600" />
-              <span>Lista de Embarque A4</span>
-            </button>
-          )}
-
-          {['diretoria', 'secretaria'].includes(currentRole) && (
-            <button
-              onClick={handleOpenNovoEvento}
-              className="flex items-center gap-2 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white px-4 py-2.5 rounded-xl font-black text-xs shadow-md transition transform active:scale-95 cursor-pointer"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Novo Evento / Enquete</span>
-            </button>
-          )}
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {eventos.map((ev) => {
+            const selecionado = ev.id === currentEvento?.id;
+            const totalSim = ev.participantes.filter((p) => p.resposta === 'sim').length;
+            const totalAlunos = ev.participantes.length;
+            const st = STATUS_EVENTO[ev.status] || STATUS_EVENTO.cancelado;
+            return (
+              <button
+                key={ev.id}
+                type="button"
+                aria-pressed={selecionado}
+                onClick={() => setSelectedEventoId(ev.id)}
+                className={`text-left bg-white rounded-xl border p-4 transition flex flex-col gap-3 ${
+                  selecionado ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <Selo tom={st.tom}>{st.rotulo}</Selo>
+                  <span className="text-[11px] text-slate-500 truncate">{ev.categoria}</span>
+                </div>
+                <div className="min-w-0 w-full">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{ev.titulo}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {formatarDataBR(ev.dataEvento)} ·{' '}
+                    {ev.ePago ? (podeVerFinanceiro ? formatarMoeda(ev.valorPorAluno) : 'Com inscrição') : 'Gratuito'}
+                  </p>
+                </div>
+                <div className="w-full space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span><strong className="font-semibold text-slate-800 tabular-nums">{totalSim}</strong> de {totalAlunos} confirmados</span>
+                    {ev.quorumMinimo ? (
+                      <span className={totalSim >= ev.quorumMinimo ? 'text-emerald-700 font-medium' : ''}>
+                        {totalSim >= ev.quorumMinimo ? 'Quórum atingido' : `Faltam ${ev.quorumMinimo - totalSim}`}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-slate-900"
+                      style={{ width: `${totalAlunos > 0 ? Math.round((totalSim / totalAlunos) * 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </div>
-      </div>
+      )}
 
-      {/* SELETOR DE EVENTOS EM CARROSSEL / CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {eventos.map((ev) => {
-          const isSelected = ev.id === currentEvento?.id;
-          const totalSim = ev.participantes.filter((p) => p.resposta === 'sim').length;
-          const totalAlunos = ev.participantes.length;
-
-          return (
-            <div
-              key={ev.id}
-              onClick={() => setSelectedEventoId(ev.id)}
-              className={`p-5 rounded-3xl border transition cursor-pointer relative overflow-hidden flex flex-col justify-between ${
-                isSelected
-                  ? 'bg-gradient-to-b from-white to-violet-50/50 border-violet-500 shadow-md ring-2 ring-violet-500/20'
-                  : 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-xs'
-              }`}
-            >
-              <div>
-                {/* Linha Superior: Status & Categoria */}
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                      ev.status === 'confirmado'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                        : ev.status === 'enquete_aberta'
-                        ? 'bg-amber-100 text-amber-800 border border-amber-200 animate-pulse'
-                        : ev.status === 'realizado'
-                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                        : 'bg-rose-100 text-rose-800 border border-rose-200'
-                    }`}
-                  >
-                    {ev.status === 'confirmado'
-                      ? '✓ Confirmado'
-                      : ev.status === 'enquete_aberta'
-                      ? '🗳️ Enquete Aberta'
-                      : ev.status === 'realizado'
-                      ? '🏆 Realizado'
-                      : '❌ Cancelado'}
-                  </span>
-
-                  <span className="text-[11px] font-bold text-slate-500">
-                    {ev.categoria}
-                  </span>
-                </div>
-
-                {/* Título do Evento */}
-                <h3 className="text-base font-black text-slate-900 tracking-tight mb-1.5 line-clamp-1">
-                  {ev.titulo}
-                </h3>
-
-                {/* Descrição */}
-                <p className="text-xs text-slate-500 line-clamp-2 mb-3">
-                  {ev.descricao}
-                </p>
-
-                {/* Dados Rápidos */}
-                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 mb-3 bg-slate-50 p-2.5 rounded-2xl">
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <Calendar className="w-3.5 h-3.5 text-violet-600" />
-                    <span>{formatarDataBR(ev.dataEvento)}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 font-bold">
-                    {podeVerFinanceiro ? (
-                      <>
-                        <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{ev.ePago ? formatarMoeda(ev.valorPorAluno) : 'Gratuito'}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-                        <span>{ev.ePago ? 'Com Inscrição' : 'Gratuito'}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Barra de Adesão / Votação */}
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <div>
-                  <span className="text-slate-500 text-[11px] block">Adesão dos Pais:</span>
-                  <strong className="text-slate-900 font-extrabold">
-                    {totalSim} confirmados <span className="text-slate-400 font-normal">de {totalAlunos}</span>
-                  </strong>
-                </div>
-
-                {ev.quorumMinimo && (
-                  <div className="text-right">
-                    <span className="text-slate-500 text-[11px] block">Meta Quórum:</span>
-                    <span className={`font-black ${totalSim >= ev.quorumMinimo ? 'text-emerald-600' : 'text-amber-600'}`}>
-                      {totalSim >= ev.quorumMinimo ? '✓ Atingido' : `${ev.quorumMinimo - totalSim} restantes`}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* DETALHES DO EVENTO SELECIONADO & PLANILHA DE GESTÃO */}
       {currentEvento && (
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-          
-          {/* HEADER DO EVENTO SELECIONADO */}
-          <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-slate-800 to-violet-950 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-violet-500 text-white">
-                  {currentEvento.categoria}
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                    currentEvento.status === 'confirmado'
-                      ? 'bg-emerald-500 text-white'
-                      : currentEvento.status === 'enquete_aberta'
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-700 text-white'
-                  }`}
-                >
-                  {currentEvento.status === 'confirmado'
-                    ? 'Confirmado Oficialmente'
-                    : currentEvento.status === 'enquete_aberta'
-                    ? 'Enquete Aberta para Votação'
-                    : currentEvento.status}
-                </span>
-                <span className="text-xs text-slate-300">
-                  Prazo da Enquete: <strong className="text-white">{formatarDataBR(currentEvento.prazoEnquete)}</strong>
-                </span>
-              </div>
-
-              <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                {currentEvento.titulo}
-              </h2>
-
-              <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
-                {currentEvento.descricao}
-              </p>
-
-              <div className="flex items-center gap-4 flex-wrap text-xs text-slate-300 pt-1">
-                <span className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-violet-400" />
-                  {formatarDataBR(currentEvento.dataEvento)}
-                </span>
-                {currentEvento.horario && (
-                  <span className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-violet-400" />
-                    {currentEvento.horario}
-                  </span>
-                )}
-                {currentEvento.local && (
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-violet-400" />
-                    {currentEvento.local}
-                  </span>
-                )}
-                <span className="flex items-center gap-1">
-                  {podeVerFinanceiro ? (
-                    <>
-                      <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-                      {currentEvento.ePago ? `${formatarMoeda(currentEvento.valorPorAluno)} por aluno` : 'Gratuito'}
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                      {currentEvento.ePago ? 'Atividade com Inscrição' : 'Gratuito'}
-                    </>
+        <>
+          {/* Detalhes do evento selecionado */}
+          <section className={`${corp.cartao} p-4 sm:p-5 space-y-3`}>
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Selo tom={(STATUS_EVENTO[currentEvento.status] || STATUS_EVENTO.cancelado).tom}>
+                    {(STATUS_EVENTO[currentEvento.status] || STATUS_EVENTO.cancelado).rotulo}
+                  </Selo>
+                  <Selo>{currentEvento.categoria}</Selo>
+                  {currentEvento.status === 'enquete_aberta' && currentEvento.prazoEnquete && (
+                    <span className="text-[11px] text-slate-500">Enquete até {formatarDataBR(currentEvento.prazoEnquete)}</span>
                   )}
-                </span>
+                </div>
+                <h2 className="text-lg font-semibold text-slate-900 tracking-tight">{currentEvento.titulo}</h2>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1"><Calendar className="w-3.5 h-3.5 text-slate-400" />{formatarDataBR(currentEvento.dataEvento)}</span>
+                  {currentEvento.horario && (
+                    <span className="inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-slate-400" />{currentEvento.horario}</span>
+                  )}
+                  {currentEvento.local && (
+                    <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-slate-400" />{currentEvento.local}</span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <DollarSign className="w-3.5 h-3.5 text-slate-400" />
+                    {currentEvento.ePago
+                      ? podeVerFinanceiro
+                        ? `${formatarMoeda(currentEvento.valorPorAluno)} por aluno`
+                        : 'Com inscrição'
+                      : 'Gratuito'}
+                  </span>
+                </div>
               </div>
+
+              {ehGestao && (
+                <div className="flex items-center gap-2 shrink-0">
+                  {currentEvento.status === 'enquete_aberta' && (
+                    <Botao variante="primario" icone={Check} onClick={() => confirmarEvento(currentEvento.id)} className="flex-1 sm:flex-none">
+                      Confirmar evento
+                    </Botao>
+                  )}
+                  <BotaoIcone icone={Edit2} rotulo="Editar evento" onClick={() => handleOpenEditEvento(currentEvento)} className="w-10 h-10" />
+                  <BotaoIcone icone={Trash2} rotulo="Excluir evento" tom="perigo" onClick={() => setEventoToDelete(currentEvento)} className="w-10 h-10 border-slate-200" />
+                </div>
+              )}
             </div>
 
-            {/* Ações do Evento Selecionado */}
-            {['diretoria', 'secretaria'].includes(currentRole) && (
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
-                {currentEvento.status === 'enquete_aberta' && (
-                  <button
-                    onClick={() => confirmarEvento(currentEvento.id)}
-                    className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white px-3.5 py-2 rounded-xl font-black text-xs shadow-md transition transform active:scale-95 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4 stroke-[2.5]" />
-                    <span>Confirmar Evento</span>
-                  </button>
-                )}
+            {currentEvento.descricao && (
+              <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">{currentEvento.descricao}</p>
+            )}
 
-                <button
-                  onClick={() => handleOpenEditEvento(currentEvento)}
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-                  title="Editar dados do evento"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-
-                <button
-                  onClick={() => setEventoToDelete(currentEvento)}
-                  className="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 transition cursor-pointer"
-                  title="Excluir evento"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+            {currentEvento.quorumMinimo ? (
+              <div className="pt-1 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-600">
+                    Quórum mínimo: <strong className="font-semibold text-slate-900">{currentEvento.quorumMinimo} alunos</strong>
+                  </span>
+                  <span className={`tabular-nums font-semibold ${pctQuorum >= 100 ? 'text-emerald-700' : 'text-slate-700'}`}>
+                    {stats.sim}/{currentEvento.quorumMinimo} · {pctQuorum}%
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className={`h-full rounded-full ${pctQuorum >= 100 ? 'bg-emerald-600' : 'bg-slate-900'}`} style={{ width: `${pctQuorum}%` }} />
+                </div>
               </div>
+            ) : null}
+          </section>
+
+          {/* Indicadores */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Indicador rotulo="Vão participar" valor={String(stats.sim)} sub={`${pct(stats.sim)}% dos alunos`} tom={stats.sim > 0 ? 'bom' : 'neutro'} icone={CheckCircle2} />
+            <Indicador rotulo="Não vão" valor={String(stats.nao)} sub={`${pct(stats.nao)}% recusaram`} icone={XCircle} />
+            <Indicador rotulo="Sem resposta" valor={String(stats.pendente)} sub="aguardando os pais" tom={stats.pendente > 0 ? 'atencao' : 'neutro'} icone={HelpCircle} />
+            {mostraFinanceiro ? (
+              <Indicador
+                rotulo="Arrecadado"
+                valor={formatarMoeda(stats.arrecadado)}
+                sub={`de ${formatarMoeda(stats.previsto)} · falta ${formatarMoeda(stats.pendenteValor)}`}
+                progresso={stats.previsto > 0 ? (stats.arrecadado / stats.previsto) * 100 : 0}
+                icone={DollarSign}
+              />
+            ) : (
+              <Indicador rotulo="Adesão" valor={`${pct(stats.sim)}%`} sub={`${stats.sim} de ${stats.total} alunos`} progresso={pct(stats.sim)} icone={TrendingUp} />
             )}
           </div>
 
-          {/* PAINEL DE KPIS & PROGRESSO DO EVENTO */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 sm:p-6 bg-slate-50/80 border-b border-slate-200">
-            {/* Total Votaram Sim */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <div className="flex items-center justify-between text-xs text-slate-500 font-bold mb-1">
-                <span>Confirmados (Sim)</span>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          {/* Participantes */}
+          <Cartao
+            semPadding
+            titulo="Participantes"
+            descricao={`${participantesFiltrados.length} de ${stats.total} aluno${stats.total === 1 ? '' : 's'}`}
+            acao={filtrosAtivos ? <Botao compacto variante="fantasma" onClick={limparFiltros}>Limpar filtros</Botao> : undefined}
+          >
+            <div className="p-4 border-b border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <div className="relative col-span-2 lg:col-span-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="search"
+                  value={buscaAluno}
+                  onChange={(e) => setBuscaAluno(e.target.value)}
+                  placeholder="Buscar aluno ou turma"
+                  aria-label="Buscar aluno ou turma"
+                  className={`${corp.campo} pl-9`}
+                />
               </div>
-              <div className="text-xl sm:text-2xl font-black text-emerald-700">
-                {stats.sim}
-              </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                {stats.total > 0 ? Math.round((stats.sim / stats.total) * 100) : 0}% dos alunos elegíveis
-              </span>
-            </div>
-
-            {/* Recusaram (Não) */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <div className="flex items-center justify-between text-xs text-slate-500 font-bold mb-1">
-                <span>Não Irão Participar</span>
-                <XCircle className="w-4 h-4 text-rose-600" />
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-rose-700">
-                {stats.nao}
-              </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                {stats.total > 0 ? Math.round((stats.nao / stats.total) * 100) : 0}% recusaram
-              </span>
-            </div>
-
-            {/* Pendentes de Resposta */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <div className="flex items-center justify-between text-xs text-slate-500 font-bold mb-1">
-                <span>Aguardando Voto</span>
-                <HelpCircle className="w-4 h-4 text-amber-600" />
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-amber-700">
-                {stats.pendente}
-              </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Pendentes de retorno
-              </span>
-            </div>
-
-            {/* Indicador 4: Financeiro (Diretoria/Secretaria) ou Taxa de Adesão (Professor) */}
-            <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <div className="flex items-center justify-between text-xs text-slate-500 font-bold mb-1">
-                <span>
-                  {podeVerFinanceiro
-                    ? currentEvento.ePago
-                      ? 'Total Arrecadado'
-                      : 'Quórum Mínimo'
-                    : 'Taxa de Adesão'}
-                </span>
-                <TrendingUp className="w-4 h-4 text-violet-600" />
-              </div>
-              <div className="text-xl sm:text-2xl font-black text-violet-700">
-                {podeVerFinanceiro
-                  ? currentEvento.ePago
-                    ? formatarMoeda(stats.arrecadado)
-                    : `${stats.sim}/${currentEvento.quorumMinimo || 20}`
-                  : `${stats.total > 0 ? Math.round((stats.sim / stats.total) * 100) : 0}%`}
-              </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                {podeVerFinanceiro
-                  ? currentEvento.ePago
-                    ? `Previsto: ${formatarMoeda(stats.previsto)}`
-                    : `${pctQuorum}% da meta de alunos`
-                  : `${stats.sim} de ${stats.total} alunos confirmados`}
-              </span>
-            </div>
-          </div>
-
-          {/* BARRA DE PROGRESSO DE QUÓRUM SE HOUVER META */}
-          {currentEvento.quorumMinimo && (
-            <div className="px-5 sm:px-6 py-3 bg-violet-50/60 border-b border-violet-100 flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-2">
-                <PartyPopper className="w-4 h-4 text-violet-600 shrink-0" />
-                <span className="text-xs font-bold text-violet-900">
-                  Meta de Quórum do Evento: <strong>{currentEvento.quorumMinimo} alunos</strong> (Confirmados:{' '}
-                  <strong className="text-emerald-700">{stats.sim}</strong>)
-                </span>
-              </div>
-              <div className="flex items-center gap-3 flex-1 max-w-xs">
-                <div className="flex-1 bg-slate-200 rounded-full h-2.5 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      pctQuorum >= 100 ? 'bg-emerald-500' : 'bg-violet-600'
-                    }`}
-                    style={{ width: `${pctQuorum}%` }}
-                  />
-                </div>
-                <span className="text-xs font-black text-violet-950 shrink-0">
-                  {pctQuorum}%
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* BARRA DE FILTROS & BUSCA (ESTILO PLANILHA) */}
-          <div className="p-4 sm:p-5 border-b border-slate-200 bg-white flex flex-col md:flex-row md:items-center md:justify-between gap-3 flex-wrap">
-            
-            {/* Campo de Busca */}
-            <div className="relative flex-1 min-w-[200px] max-w-md">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={buscaAluno}
-                onChange={(e) => setBuscaAluno(e.target.value)}
-                placeholder="Buscar por nome do aluno ou turma..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-violet-500"
-              />
-            </div>
-
-            {/* Filtros em Select */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Filtro Turma */}
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                <Filter className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={filtroTurma}
-                  onChange={(e) => setFiltroTurma(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-hidden focus:ring-2 focus:ring-violet-500"
-                >
-                  <option value="todas">Todas as Turmas</option>
-                  {turmas.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Filtro Resposta */}
-              <select
-                value={filtroResposta}
-                onChange={(e) => setFiltroResposta(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-hidden focus:ring-2 focus:ring-violet-500"
-              >
-                <option value="todos">Todos os Votos</option>
-                <option value="sim">🟢 Irá Participar (Sim)</option>
-                <option value="nao">🔴 Não Participará</option>
-                <option value="pendente">⚪ Voto Pendente</option>
+              <select value={filtroTurma} onChange={(e) => setFiltroTurma(e.target.value)} aria-label="Filtrar por turma" className={corp.campo}>
+                <option value="todas">Todas as turmas</option>
+                {turmas.map((t) => (
+                  <option key={t.id} value={t.id}>{t.nome}</option>
+                ))}
               </select>
-
-              {/* Filtro Pagamento (apenas Diretoria e Secretaria) */}
-              {currentEvento.ePago && podeVerFinanceiro && (
-                <select
-                  value={filtroPagamento}
-                  onChange={(e) => setFiltroPagamento(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-hidden focus:ring-2 focus:ring-violet-500"
-                >
-                  <option value="todos">Todos os Pagamentos</option>
-                  <option value="pago">✓ Pagamento Quitado</option>
-                  <option value="pendente">⏳ Pagamento Pendente</option>
-                  <option value="isento">Isento / Não vai</option>
+              <select value={filtroResposta} onChange={(e) => setFiltroResposta(e.target.value)} aria-label="Filtrar por resposta" className={corp.campo}>
+                <option value="todos">Respostas: todas</option>
+                <option value="sim">Vão participar</option>
+                <option value="nao">Não vão</option>
+                <option value="pendente">Sem resposta</option>
+              </select>
+              {mostraFinanceiro && (
+                <select value={filtroPagamento} onChange={(e) => setFiltroPagamento(e.target.value)} aria-label="Filtrar por pagamento" className={corp.campo}>
+                  <option value="todos">Pagto.: todos</option>
+                  <option value="pago">Pagos</option>
+                  <option value="pendente">Pendentes</option>
+                  <option value="isento">Isentos</option>
                 </select>
               )}
             </div>
-          </div>
 
-          {/* LISTA EM CARTÕES (CELULAR) — sem rolagem lateral */}
-          <ul className="lg:hidden divide-y divide-slate-100">
             {participantesFiltrados.length === 0 ? (
-              <li className="py-10 text-center text-slate-500 font-bold text-xs">Nenhum aluno encontrado com os filtros selecionados.</li>
+              <Vazio
+                titulo="Nenhum aluno encontrado"
+                descricao="Ajuste a busca ou os filtros."
+                acao={filtrosAtivos ? <Botao compacto onClick={limparFiltros}>Limpar filtros</Botao> : undefined}
+              />
             ) : (
-              participantesFiltrados.map((p) => {
-                const tel = getTelefoneAluno(p.alunoId, p.alunoNome);
-                const ehEquipe = ['diretoria', 'secretaria', 'professor'].includes(currentRole);
-                const opcoes: { valor: 'sim' | 'nao' | 'pendente'; rotulo: string; ativo: string }[] = [
-                  { valor: 'sim', rotulo: 'Sim', ativo: 'bg-emerald-600 text-white' },
-                  { valor: 'nao', rotulo: 'Não', ativo: 'bg-rose-600 text-white' },
-                  { valor: 'pendente', rotulo: '?', ativo: 'bg-slate-700 text-white' },
-                ];
-                return (
-                  <li key={p.alunoId} className={`px-4 py-3 space-y-2.5 ${p.resposta === 'sim' ? 'bg-emerald-50/30' : ''}`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-black text-sm text-slate-900 truncate">{p.alunoNome}</p>
-                        <p className="text-[11px] font-bold text-slate-500">{p.turmaNome}</p>
-                      </div>
-                      {tel && (
-                        <a
-                          href={linkWhatsApp(tel, `Olá! Estamos confirmando a participação do(a) ${p.alunoNome} no evento escolar "${currentEvento.titulo}". Aguardamos o seu retorno na enquete!`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center"
-                          aria-label={`WhatsApp do responsável de ${p.alunoNome}`}
-                        >
-                          <MessageCircle className="w-5 h-5" />
-                        </a>
-                      )}
-                    </div>
-
-                    {ehEquipe ? (
-                      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Irá participar?">
-                        {opcoes.map((o) => (
-                          <button
-                            key={o.valor}
-                            type="button"
-                            onClick={() => responderEnquete(currentEvento.id, p.alunoId, o.valor)}
-                            aria-pressed={p.resposta === o.valor}
-                            className={`min-h-[40px] rounded-xl text-sm font-black transition ${p.resposta === o.valor ? o.ativo : 'bg-slate-100 text-slate-600'}`}
-                          >
-                            {o.rotulo}
-                          </button>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-black ${p.resposta === 'sim' ? 'bg-emerald-100 text-emerald-800' : p.resposta === 'nao' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}>
-                        {p.resposta === 'sim' ? 'Sim ✓' : p.resposta === 'nao' ? 'Não ✗' : 'Pendente'}
-                      </span>
-                    )}
-
-                    {p.observacao && (
-                      <p className="text-xs italic text-slate-800 bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-200">&ldquo;{p.observacao}&rdquo;</p>
-                    )}
-
-                    {currentEvento.ePago && podeVerFinanceiro && (
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-black text-slate-900">{formatarMoeda(p.valor || currentEvento.valorPorAluno)}</span>
-                        {p.statusPagamento === 'pago' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-black bg-emerald-100 text-emerald-800">
-                            <Check className="w-3 h-3 stroke-[3]" /> Pago{p.formaPagamento ? ` • ${p.formaPagamento}` : ''}
-                          </span>
-                        ) : p.statusPagamento === 'isento' ? (
-                          <span className="px-2 py-0.5 rounded-lg font-bold bg-slate-100 text-slate-600">Isento</span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-bold bg-amber-100 text-amber-800">
-                            <Clock className="w-3 h-3" /> Pendente
-                          </span>
-                        )}
-                        {p.resposta === 'sim' && p.statusPagamento !== 'pago' && ['diretoria', 'secretaria'].includes(currentRole) && (
-                          <button type="button" onClick={() => handleOpenBaixa(p)} className="ml-auto inline-flex items-center gap-1 px-3 min-h-[36px] rounded-xl bg-emerald-600 text-white font-black">
-                            <DollarSign className="w-3.5 h-3.5" /> Dar baixa
-                          </button>
-                        )}
-                        {p.statusPagamento === 'pago' && currentRole === 'diretoria' && (
-                          <button type="button" onClick={() => setParticipanteForEstorno(p)} className="ml-auto px-3 min-h-[36px] rounded-xl bg-slate-100 text-slate-600 font-bold">
-                            Estornar
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })
-            )}
-          </ul>
-
-          {/* PLANILHA INTERATIVA DE PARTICIPAÇÃO (ESPELHO DE CIRCO + PASCOA.html) — tablet/desktop */}
-          <div className="hidden lg:block">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-100/90 text-slate-700 border-b border-slate-200 text-[11px] uppercase tracking-wider font-black">
-                  <th className="py-3 pl-4 pr-2 w-10 text-center">Nº</th>
-                  <th className="py-3 px-3">Aluno(a)</th>
-                  <th className="py-3 px-3 text-center">Participa?</th>
-                  <th className="py-3 px-3">Recado</th>
-                  {currentEvento.ePago && podeVerFinanceiro && (
-                    <th className="py-3 px-3">Pagamento</th>
-                  )}
-                  <th className="py-3 pl-3 pr-4 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {participantesFiltrados.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={currentEvento.ePago && podeVerFinanceiro ? 6 : 5}
-                      className="py-12 text-center text-slate-500 font-bold"
-                    >
-                      Nenhum aluno encontrado com os filtros selecionados.
-                    </td>
-                  </tr>
-                ) : (
-                  participantesFiltrados.map((p, idx) => {
+              <>
+                {/* Celular e tablet: lista */}
+                <ul className={`lg:hidden ${corp.divisor}`}>
+                  {participantesFiltrados.map((p) => {
                     const tel = getTelefoneAluno(p.alunoId, p.alunoNome);
-
                     return (
-                      <tr
-                        key={p.alunoId}
-                        className={`hover:bg-slate-50/80 transition-colors ${
-                          p.resposta === 'sim' ? 'bg-emerald-50/20' : ''
-                        }`}
-                      >
-                        {/* Índice */}
-                        <td className="py-2.5 pl-4 pr-2 text-center font-bold text-slate-400 text-xs tabular-nums">
-                          {idx + 1}
-                        </td>
-
-                        {/* Nome do Aluno + Turma */}
-                        <td className="py-2.5 px-3">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center font-black text-xs shrink-0">
-                              {p.alunoNome.charAt(0)}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="block font-black text-slate-900 truncate max-w-[220px]">{p.alunoNome}</span>
-                              <span className="block text-[11px] font-medium text-slate-500 truncate max-w-[220px]">{p.turmaNome}</span>
-                            </div>
+                      <li key={p.alunoId} className="px-4 py-3 space-y-2.5">
+                        <div className="flex items-center gap-3">
+                          <Avatar nome={p.alunoNome} tamanho="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-slate-900 truncate">{p.alunoNome}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{p.turmaNome}</p>
                           </div>
-                        </td>
-
-                        {/* Voto / Irá participar? com Alternância Rápida */}
-                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                          {['diretoria', 'secretaria', 'professor'].includes(currentRole) ? (
-                            <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-                              <button
-                                type="button"
-                                onClick={() => responderEnquete(currentEvento.id, p.alunoId, 'sim')}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
-                                  p.resposta === 'sim'
-                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'text-slate-600 hover:text-emerald-700'
-                                }`}
-                                title="Marcar como Sim"
-                              >
-                                Sim
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => responderEnquete(currentEvento.id, p.alunoId, 'nao')}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-black transition cursor-pointer ${
-                                  p.resposta === 'nao'
-                                    ? 'bg-rose-600 text-white shadow-xs'
-                                    : 'text-slate-600 hover:text-rose-700'
-                                }`}
-                                title="Marcar como Não"
-                              >
-                                Não
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => responderEnquete(currentEvento.id, p.alunoId, 'pendente')}
-                                className={`px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                                  p.resposta === 'pendente'
-                                    ? 'bg-slate-700 text-white shadow-xs'
-                                    : 'text-slate-500 hover:text-slate-800'
-                                }`}
-                                title="Deixar Pendente"
-                              >
-                                ?
-                              </button>
-                            </div>
-                          ) : (
-                            <span
-                              className={`px-3 py-1 rounded-full text-xs font-black ${
-                                p.resposta === 'sim'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : p.resposta === 'nao'
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-slate-100 text-slate-600'
-                              }`}
+                          {tel && (
+                            <a
+                              href={linkWhatsApp(tel, msgWhats(p.alunoNome))}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="shrink-0 w-10 h-10 rounded-lg border border-slate-200 text-emerald-700 flex items-center justify-center"
+                              aria-label={`WhatsApp do responsável de ${p.alunoNome}`}
                             >
-                              {p.resposta === 'sim' ? 'Sim ✓' : p.resposta === 'nao' ? 'Não ✗' : 'Pendente'}
-                            </span>
+                              <MessageCircle className="w-[18px] h-[18px]" />
+                            </a>
                           )}
-                        </td>
+                        </div>
 
-                        {/* Observação */}
-                        <td className="py-2.5 px-3 text-slate-600 text-xs max-w-[180px]">
-                          {p.observacao ? (
-                            <span className="italic text-slate-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 block truncate" title={p.observacao}>
-                              &ldquo;{p.observacao}&rdquo;
+                        {ehEquipe ? (
+                          <SeletorVoto valor={p.resposta} nome={p.alunoNome} grande onChange={(v) => responderEnquete(currentEvento.id, p.alunoId, v)} />
+                        ) : (
+                          <SeloVoto resposta={p.resposta} />
+                        )}
+
+                        {p.observacao && (
+                          <p className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-200">
+                            <span className="text-slate-400">Recado: </span>{p.observacao}
+                          </p>
+                        )}
+
+                        {mostraFinanceiro && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <SeloPagamento status={p.statusPagamento} />
+                            <span className="text-slate-500 tabular-nums">
+                              {formatarMoeda(p.valor || currentEvento.valorPorAluno)}{p.formaPagamento ? ` · ${p.formaPagamento}` : ''}
                             </span>
-                          ) : (
-                            <span className="text-slate-400">-</span>
-                          )}
-                        </td>
+                            {p.resposta === 'sim' && p.statusPagamento !== 'pago' && ehGestao && (
+                              <Botao compacto variante="primario" icone={DollarSign} onClick={() => handleOpenBaixa(p)} className="ml-auto">Dar baixa</Botao>
+                            )}
+                            {p.statusPagamento === 'pago' && currentRole === 'diretoria' && (
+                              <Botao compacto variante="fantasma" onClick={() => setParticipanteForEstorno(p)} className="ml-auto">Estornar</Botao>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
 
-                        {/* Colunas Financeiras se o Evento for Pago e o usuário tiver permissão */}
-                        {currentEvento.ePago && podeVerFinanceiro && (
-                            <td className="py-2.5 px-3 whitespace-nowrap">
-                              <div className="flex items-center gap-2">
-                                {p.statusPagamento === 'pago' ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800">
-                                    <Check className="w-3 h-3 stroke-[3]" />
-                                    Pago
-                                  </span>
-                                ) : p.statusPagamento === 'isento' ? (
-                                  <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600">
-                                    Isento
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800">
-                                    <Clock className="w-3 h-3" />
-                                    Pendente
-                                  </span>
-                                )}
-                                <span className="text-[11px] text-slate-500 tabular-nums">
-                                  {formatarMoeda(p.valor || currentEvento.valorPorAluno)}
-                                  {p.formaPagamento ? ` · ${p.formaPagamento}` : ''}
-                                </span>
+                {/* Desktop: tabela */}
+                <div className="hidden lg:block">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 border-b border-slate-200">
+                      <tr>
+                        <th className={`${corp.th} w-10 text-center`}>Nº</th>
+                        <th className={corp.th}>Aluno</th>
+                        <th className={`${corp.th} text-center`}>Participa?</th>
+                        <th className={corp.th}>Recado</th>
+                        {mostraFinanceiro && <th className={corp.th}>Pagamento</th>}
+                        <th className={`${corp.th} text-right`}>Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody className={corp.divisor}>
+                      {participantesFiltrados.map((p, idx) => {
+                        const tel = getTelefoneAluno(p.alunoId, p.alunoNome);
+                        const podeBaixa = mostraFinanceiro && p.resposta === 'sim' && p.statusPagamento !== 'pago' && ehGestao;
+                        const podeEstorno = mostraFinanceiro && p.statusPagamento === 'pago' && currentRole === 'diretoria';
+                        return (
+                          <tr key={p.alunoId} className="hover:bg-slate-50/60">
+                            <td className="px-4 py-2.5 text-center text-[11px] text-slate-400 tabular-nums">{idx + 1}</td>
+                            <td className="px-4 py-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Avatar nome={p.alunoNome} tamanho="sm" />
+                                <div className="min-w-0">
+                                  <p className="font-medium text-slate-900 truncate max-w-[220px]">{p.alunoNome}</p>
+                                  <p className="text-[11px] text-slate-500 truncate max-w-[220px]">{p.turmaNome}</p>
+                                </div>
                               </div>
                             </td>
-                        )}
-
-                        {/* Ações */}
-                        <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Botão WhatsApp para lembrar responsável */}
-                            {tel && (
-                              <a
-                                href={linkWhatsApp(
-                                  tel,
-                                  `Olá! Estamos confirmando a participação do(a) ${p.alunoNome} no evento escolar "${currentEvento.titulo}". Aguardamos o seu retorno na enquete!`
+                            <td className="px-4 py-2.5 text-center">
+                              {ehEquipe ? (
+                                <SeletorVoto valor={p.resposta} nome={p.alunoNome} onChange={(v) => responderEnquete(currentEvento.id, p.alunoId, v)} />
+                              ) : (
+                                <SeloVoto resposta={p.resposta} />
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5 max-w-[200px]">
+                              {p.observacao ? (
+                                <span className="block truncate text-xs text-slate-600" title={p.observacao}>{p.observacao}</span>
+                              ) : (
+                                <span className="text-slate-300">—</span>
+                              )}
+                            </td>
+                            {mostraFinanceiro && (
+                              <td className="px-4 py-2.5 whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  <SeloPagamento status={p.statusPagamento} />
+                                  <span className="text-[11px] text-slate-500 tabular-nums">
+                                    {formatarMoeda(p.valor || currentEvento.valorPorAluno)}{p.formaPagamento ? ` · ${p.formaPagamento}` : ''}
+                                  </span>
+                                </div>
+                              </td>
+                            )}
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {tel && (
+                                  <a
+                                    href={linkWhatsApp(tel, msgWhats(p.alunoNome))}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 text-emerald-700 hover:bg-slate-50"
+                                    aria-label={`WhatsApp do responsável de ${p.alunoNome}`}
+                                    title="Enviar WhatsApp ao responsável"
+                                  >
+                                    <MessageCircle className="w-4 h-4" />
+                                  </a>
                                 )}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer"
-                                title="Enviar mensagem via WhatsApp"
-                              >
-                                <MessageCircle className="w-4 h-4" />
-                              </a>
-                            )}
-
-                            {/* Botão Baixa Pagamento */}
-                            {currentEvento.ePago && p.resposta === 'sim' && p.statusPagamento !== 'pago' && ['diretoria', 'secretaria'].includes(currentRole) && (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenBaixa(p)}
-                                className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shadow-2xs flex items-center gap-1 cursor-pointer"
-                                title="Dar baixa no pagamento do evento"
-                              >
-                                <DollarSign className="w-3.5 h-3.5" />
-                                <span>Baixa</span>
-                              </button>
-                            )}
-
-                            {/* Botão Estorno Pagamento */}
-                            {currentEvento.ePago && p.statusPagamento === 'pago' && ['diretoria'].includes(currentRole) && (
-                              <button
-                                type="button"
-                                onClick={() => setParticipanteForEstorno(p)}
-                                className="px-2 py-1 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-[11px] font-bold transition cursor-pointer"
-                                title="Estornar pagamento"
-                              >
-                                Estornar
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-        </div>
+                                {podeBaixa && (
+                                  <Botao compacto variante="primario" icone={DollarSign} onClick={() => handleOpenBaixa(p)}>Baixa</Botao>
+                                )}
+                                {podeEstorno && (
+                                  <Botao compacto variante="fantasma" onClick={() => setParticipanteForEstorno(p)}>Estornar</Botao>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </Cartao>
+        </>
       )}
 
       {/* MODAL NOVO / EDITAR EVENTO */}
@@ -982,3 +626,56 @@ export const EventosView: React.FC<EventosViewProps> = ({ onPrintEvento }) => {
     </div>
   );
 };
+
+// ---------- Auxiliares (fora do componente) ----------
+
+const STATUS_EVENTO: Record<string, { rotulo: string; tom: TomSelo }> = {
+  enquete_aberta: { rotulo: 'Enquete aberta', tom: 'atencao' },
+  confirmado: { rotulo: 'Confirmado', tom: 'sucesso' },
+  realizado: { rotulo: 'Realizado', tom: 'info' },
+  cancelado: { rotulo: 'Cancelado', tom: 'perigo' },
+};
+
+const OPCOES_VOTO: { valor: RespostaEnquete; rotulo: string; titulo: string; ativo: string }[] = [
+  { valor: 'sim', rotulo: 'Sim', titulo: 'Vai participar', ativo: 'bg-emerald-600 border-emerald-600 text-white' },
+  { valor: 'nao', rotulo: 'Não', titulo: 'Não vai participar', ativo: 'bg-rose-600 border-rose-600 text-white' },
+  { valor: 'pendente', rotulo: '?', titulo: 'Sem resposta', ativo: 'bg-slate-700 border-slate-700 text-white' },
+];
+
+const SeletorVoto: React.FC<{ valor: RespostaEnquete; nome: string; grande?: boolean; onChange: (v: RespostaEnquete) => void }> = ({ valor, nome, grande, onChange }) => (
+  <div role="radiogroup" aria-label={`Participação de ${nome}`} className={grande ? 'grid grid-cols-3 gap-1.5' : 'inline-flex gap-1'}>
+    {OPCOES_VOTO.map((o) => {
+      const ativo = valor === o.valor;
+      return (
+        <button
+          key={o.valor}
+          type="button"
+          role="radio"
+          aria-checked={ativo}
+          title={o.titulo}
+          onClick={() => onChange(o.valor)}
+          className={`rounded-lg border font-semibold transition ${grande ? 'min-h-[40px] text-sm' : 'min-w-[38px] h-8 px-2 text-xs'} ${
+            ativo ? o.ativo : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+          }`}
+        >
+          {o.rotulo}
+        </button>
+      );
+    })}
+  </div>
+);
+
+const SeloVoto: React.FC<{ resposta: RespostaEnquete }> = ({ resposta }) => (
+  <Selo tom={resposta === 'sim' ? 'sucesso' : resposta === 'nao' ? 'perigo' : 'neutro'}>
+    {resposta === 'sim' ? 'Vai participar' : resposta === 'nao' ? 'Não vai' : 'Sem resposta'}
+  </Selo>
+);
+
+const SeloPagamento: React.FC<{ status: ParticipanteEvento['statusPagamento'] }> = ({ status }) =>
+  status === 'pago' ? (
+    <Selo tom="sucesso"><Check className="w-3 h-3" />Pago</Selo>
+  ) : status === 'isento' ? (
+    <Selo>Isento</Selo>
+  ) : (
+    <Selo tom="atencao"><Clock className="w-3 h-3" />Pendente</Selo>
+  );
